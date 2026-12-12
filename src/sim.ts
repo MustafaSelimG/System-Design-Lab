@@ -7,6 +7,7 @@ import type { FixSuggestion, NodeTypeId, SimNode, SimEdge, Stage } from './types
 export const BOARD_W = 960;
 export const BOARD_H = 540;
 export const KAFKA_QUEUE_MAX = 100000;
+export const VALIDATION_SECONDS = 3;
 
 export const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 
@@ -48,6 +49,8 @@ export class Game {
 
   lives = 3;
   sus = 0;
+  validating = false;
+  validation = 0;
   bad = 0;
   won = false;
   run = false;
@@ -358,8 +361,17 @@ export class Game {
 
     // God mode is a diagnostic view: it shows a failing system but never costs a life or ends the run.
     if (!this.godMode && this.run && this.R >= this.S.r * .98) {
-      if (this.succ >= .97 && this.cst <= this.S.B) this.sus += dt;
-      else this.sus = Math.max(0, this.sus - dt);
+      const healthy = this.succ >= .97 && this.cst <= this.S.B;
+      if (healthy) {
+        if (this.validating) this.validation += dt;
+        else this.sus += dt;
+      } else if (this.validating) {
+        this.validating = false;
+        this.validation = 0;
+        this.sus = 0;
+      } else {
+        this.sus = Math.max(0, this.sus - dt);
+      }
       if (this.succ < .5) {
         this.bad += dt;
         if (this.bad >= 3) {
@@ -370,7 +382,15 @@ export class Game {
         this.bad = Math.max(0, this.bad - dt);
       }
     }
-    if (!this.godMode && this.run && !this.won && this.sus >= (this.S.sec || 8)) this.winStage();
+    if (!this.godMode && this.run && !this.won) {
+      if (!this.validating && this.sus >= (this.S.sec || 8)) {
+        this.validating = true;
+        this.validation = 0;
+        this.sus = this.S.sec || 8;
+      } else if (this.validating && this.validation >= VALIDATION_SECONDS) {
+        this.winStage();
+      }
+    }
   }
 
   // ---- state transitions -----------------------------------------------------
@@ -389,6 +409,7 @@ export class Game {
   private winStage(): void {
     this.won = true;
     this.run = false;
+    this.validating = false;
     const last = this.scenarioId !== null || this.si === ST.length - 1;
     this.cb.onWinStage?.(this.S, last);
   }
@@ -412,6 +433,8 @@ export class Game {
     this.acc = 0;
     this.won = false;
     this.sus = 0;
+    this.validating = false;
+    this.validation = 0;
     this.bad = 0;
     this.succ = 1;
     this.lat = 0;
@@ -429,6 +452,8 @@ export class Game {
     this.run = true;
     this.won = false;
     this.sus = 0;
+    this.validating = false;
+    this.validation = 0;
     this.bad = 0;
     this.tgt = this.S.r;
     return true;
@@ -438,6 +463,8 @@ export class Game {
     this.run = false;
     this.tgt = 0;
     this.sus = 0;
+    this.validating = false;
+    this.validation = 0;
     this.bad = 0;
   }
 
@@ -455,6 +482,8 @@ export class Game {
     this.godMode = on;
     this.won = false;
     this.sus = 0;
+    this.validating = false;
+    this.validation = 0;
     this.bad = 0;
     this.succ = on ? 0 : 1;
     this.cst = this.totalCost();
@@ -471,6 +500,8 @@ export class Game {
     this.run = false;
     this.won = false;
     this.sus = 0;
+    this.validating = false;
+    this.validation = 0;
     this.bad = 0;
     this.succ = 1;
     this.lat = 0;

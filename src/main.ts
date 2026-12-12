@@ -156,12 +156,22 @@ function bootstrap(): void {
     onWinStage: (stage, last) => {
       vfx.confetti();
       audio.play('win');
-      ui.showWinStage(stage, last, () => {
-        game.advanceStage();
-        input.select(null);
-        input.selectEdge(null);
-        ui.syncStage();
-      });
+      ui.showWinStage(
+        stage,
+        last,
+        () => {
+          game.advanceStage();
+          input.select(null);
+          input.selectEdge(null);
+          ui.syncStage();
+        },
+        () => {
+          input.select(null);
+          input.selectEdge(null);
+          ui.syncStage();
+          ui.toast('Experiment mode: add components and start traffic again.');
+        }
+      );
     },
   });
 

@@ -4,6 +4,18 @@ export interface NutshellSignal {
   scenarioId: string;
 }
 
+export interface StudyPillar {
+  heading: string;
+  summary: string;
+  bullets: string[];
+}
+
+export interface LldProblem {
+  name: string;
+  teaches: string;
+  scenarioId?: string;
+}
+
 export interface KnowledgeGuide {
   nutshell: {
     title: string;
@@ -14,9 +26,15 @@ export interface KnowledgeGuide {
   };
   primer: {
     title: string;
-    pillars: Array<{ heading: string; summary: string; bullets: string[] }>;
+    pillars: Array<StudyPillar>;
     latencyNumbers: Array<{ op: string; time: string; note: string }>;
     availabilityNines: Array<{ tier: string; year: string; day: string }>;
+  };
+  lld: {
+    title: string;
+    lede: string;
+    pillars: StudyPillar[];
+    problems: LldProblem[];
   };
 }
 
@@ -40,11 +58,16 @@ export const KNOWLEDGE_GUIDE: KnowledgeGuide = {
       { signal: 'Users wait on slow external work', answer: 'Queue and background worker pool', scenarioId: 'slow-tasks' },
       { signal: 'Static media inflates server bills', answer: 'CDN + object storage offload', scenarioId: 'cost-control' },
       { signal: 'Distant regions suffer high latency', answer: 'Geo-DNS and regional replicas', scenarioId: 'global-scale' },
+      { signal: 'Abusive traffic would blow the budget', answer: 'Reject that share before the runtime', scenarioId: 'rate-limiter' },
+      { signal: 'A spike can sell the same seat twice', answer: 'One writer per show and an expiring hold', scenarioId: 'ticket-booking' },
+      { signal: 'A few keys own the writer', answer: 'Spread keys so resize moves few of them', scenarioId: 'stock-book' },
+      { signal: 'Repeated file bytes drown the origin', answer: 'Bytes at the edge, versions on the record', scenarioId: 'file-sync' },
     ],
     tradeoffs: [
       { title: 'Speed vs Freshness', text: 'Caches and async replicas answer fast but can serve slightly stale data.' },
       { title: 'Simple vs Scalable', text: 'Every added queue, router, or shard brings new failure modes to monitor.' },
       { title: 'Cost vs Uptime', text: 'Active-active redundancy roughly doubles infrastructure cost for what it protects.' },
+      { title: 'Reject vs Absorb', text: 'Turning abusive traffic away is cheaper than sizing every layer for it, until the cap also rejects real bursts.' },
     ],
   },
   primer: {
@@ -85,6 +108,42 @@ export const KNOWLEDGE_GUIDE: KnowledgeGuide = {
           'Bound queue depth and apply back pressure (HTTP 503 + exponential backoff) if producers outpace consumers.',
         ],
       },
+      {
+        heading: 'Rate Limiting',
+        summary: 'A limiter is one shared decision in front of the runtime. Local counters on each copy drift apart.',
+        bullets: [
+          'Fixed window is simple and allows a burst at the boundary of two windows.',
+          'Sliding window smooths that boundary. Token bucket allows a controlled burst, then a steady refill.',
+          'Decide what you count (user, key, IP) and what you do when the budget is spent: reject, queue, or shed.',
+        ],
+      },
+      {
+        heading: 'Delivery Guarantees',
+        summary: 'Brokers promise at-least-once far more often than exactly-once. The consumer makes the effect once.',
+        bullets: [
+          'At-most-once drops work on failure. At-least-once retries and can deliver twice.',
+          'An idempotency key or inbox table makes the second delivery a no-op.',
+          'A transactional outbox writes the business row and the event in one commit, then publishes after.',
+        ],
+      },
+      {
+        heading: 'Consistent Hashing',
+        summary: 'Modulo placement moves almost every key when you add a node. A ring moves only the keys next to the new node.',
+        bullets: [
+          'Virtual nodes keep the ring even when real nodes have different capacity.',
+          'Hot keys still overload one node. Hashing spreads placement; it does not split one key.',
+          'Use it for caches, shards, and order books partitioned by symbol or user.',
+        ],
+      },
+      {
+        heading: 'Retries, Bulkheads, and Circuit Breakers',
+        summary: 'A retry without a limit multiplies load on the thing that is already failing.',
+        bullets: [
+          'Retry only errors that can succeed later, with jitter, and stop after a budget.',
+          'A circuit breaker stops calling a sick dependency and returns a fallback instead of piling up threads.',
+          'A bulkhead gives that dependency its own pool so one slow call cannot exhaust the process.',
+        ],
+      },
     ],
     latencyNumbers: [
       { op: 'L1 / Main memory reference', time: '0.5 ns – 100 ns', note: 'In-process / Redis RAM speed baseline' },
@@ -97,6 +156,49 @@ export const KNOWLEDGE_GUIDE: KnowledgeGuide = {
       { tier: '99.9% (Three 9s)', year: '8h 45m / yr', day: '1m 26s / day' },
       { tier: '99.99% (Four 9s)', year: '52m 36s / yr', day: '8.6s / day' },
       { tier: 'Parallel vs Sequence', year: '1-(1-A)² vs A₁·A₂', day: 'Redundancy multiplies uptime' },
+    ],
+  },
+  lld: {
+    title: 'Inside the Service',
+    lede:
+      'The board shows services. Low-level design is the classes inside one of those services: who owns the data, which method changes, and what happens when two callers arrive together.',
+    pillars: [
+      {
+        heading: 'What this round scores',
+        summary: 'A working model that absorbs one new requirement by adding a class, not by rewriting the largest one.',
+        bullets: [
+          'Start from nouns and rules, then draw who owns what, then name the methods that change state.',
+          'Prefer composition. A new pricing rule or vehicle type should be a new class behind an interface.',
+          'Single responsibility, open for extension, and a small interface at each seam are the rules interviewers actually check.',
+        ],
+      },
+      {
+        heading: 'State and strategy',
+        summary: 'If a thing behaves differently in each status, that status is a state. If the rule is swappable, it is a strategy.',
+        bullets: [
+          'A ticket moves held → confirmed → expired. Illegal jumps should be impossible, not a comment.',
+          'Pricing, slot choice, and notification channels are strategies. The owner calls the interface and does not grow a switch.',
+          'A vending machine or payment that is a pile of booleans is the same design with the states left unnamed.',
+        ],
+      },
+      {
+        heading: 'Two callers, one seat',
+        summary: 'The follow-up is always concurrency: two gates, two bookings, or two tokens at the same moment.',
+        bullets: [
+          'Lock the smallest thing that must stay consistent, such as one floor or one seat, not the whole service.',
+          'A rate limiter shared by threads needs one atomic counter or a striped lock per key. A per-thread counter is wrong.',
+          'An LRU get mutates recency, so it is a write. One lock around get and put, or stripes by key if the map is hot.',
+        ],
+      },
+    ],
+    problems: [
+      { name: 'Parking lot', teaches: 'Floors own slots. Pricing and allocation are strategies. Two gates must not take one slot.' },
+      { name: 'LRU cache', teaches: 'A map finds the node; a list keeps recency. Evict from the cold end. Every get writes.' },
+      { name: 'Rate limiter', teaches: 'Token bucket and sliding window behind one interface, safe for concurrent callers.', scenarioId: 'rate-limiter' },
+      { name: 'Movie booking', teaches: 'A hold expires. The seat write is the source of truth; the map can be stale.', scenarioId: 'ticket-booking' },
+      { name: 'Payment gateway', teaches: 'One state machine per payment. Retries repeat the same key and must not charge twice.', scenarioId: 'payments' },
+      { name: 'Notification fan-out', teaches: 'Channels are strategies. Delivery is a queue. A retry must not send the message twice.' },
+      { name: 'URL shortener', teaches: 'Key generation, collision, and expiry live in code, not only on the whiteboard.', scenarioId: 'url-shortener' },
     ],
   },
 };

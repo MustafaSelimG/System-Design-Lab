@@ -1,6 +1,6 @@
 # Viber 27 · System Design Architecture Studio
 
-An interactive 3D system design game built with Vite, TypeScript, and Three.js. It teaches architecture trade-offs through a staged 0 to 1M RPS campaign and a 24-scenario pool.
+An interactive 3D system design game built with Vite, TypeScript, and Three.js. It teaches architecture trade-offs through a staged 0 to 1M RPS campaign and a 28-scenario pool.
 
 ## Features
 
@@ -8,7 +8,7 @@ An interactive 3D system design game built with Vite, TypeScript, and Three.js. 
 - Developer character with cap, olive tee, headphones, desk, monitor, laptop, lamp, keyboard, mug, and typing animation.
 - Right-middle character panel for outfit, hair style, hair color, skin tone, and headset.
 - Six architecture layers and eleven core components.
-- Eight-stage 0 to 1M RPS campaign plus 24 playable scenarios.
+- Eight-stage 0 to 1M RPS campaign plus 28 playable scenarios.
 - Progressive hints that name the constraint, the trade-off, and the direction, never the component that solves it.
 - Measurable pass criteria per level, shown in the task card.
 - Component knowledge: what it is, when to use it, what it costs, fix suggestions, connection advice, and flow health checks.
@@ -23,12 +23,15 @@ The pool adapts content from:
 
 - `donnemartin/system-design-primer`
 - `JoaoGeraldes/system-design-playground`
+- `abhishekgoyal17/one-stop-system-design-resource`
 
 Foundations: Start Simple, Too Many Users, Stay Up, The DB Is Melting, Reads vs Writes, Slow Tasks, Work Backlog, Cost Control.
 
 Primer: URL Shortener, Twitter Timeline, Query Cache, Web Crawler, Search Results, Sales Rank, Social Graph, Scaling to Millions, Mint Financial Ingestion, Key-Value Store.
 
 Playground templates: API Gateway, News Feed, Chat App, Video Upload, Global Scale, Ride Hailing, Payments, Observability Pipeline.
+
+Atlas designs: Rate Limiter, Ticket Booking, Stock Order Book, File Sync. The study guide also has an "Inside the service" tab from `abhishekgoyal17/one-stop-low-level-design-resource` (classes, state, and concurrency). Existing primer and playground scenarios were left unchanged.
 
 Scenario definitions live in `src/scenarios.ts`. Each scenario includes a traffic target, budget, available components, three progressive hints, pass criteria, solution notes, and source mapping.
 
@@ -103,5 +106,9 @@ A test checks every hint against a list of component answers. The full solution 
 - Primer Scaling AWS → `solutions/system_design/scaling_aws/README.md`
 - Primer Mint → `solutions/system_design/mint/README.md`
 - Primer Key-Value Store → `README.md`
+- Atlas Rate Limiter → `README.md#design-a-rate-limiter`
+- Atlas Ticket Booking → `README.md#design-ticketmaster-bookmyshow`
+- Atlas Stock Order Book → `README.md#design-a-stock-trading-app`
+- Atlas File Sync → `README.md#design-dropbox-google-drive`
 - Playground foundations → `src/content/templates/foundations/*.json`
 - Playground templates → `src/content/templates/*.json`

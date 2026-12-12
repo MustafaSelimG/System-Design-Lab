@@ -120,9 +120,13 @@ export interface ScenarioDefinition {
   summary: string;
   category: string;
   difficulty: 1 | 2 | 3;
-  section?: 'foundation' | 'template' | 'primer' | 'experiment';
+  section?: 'foundation' | 'template' | 'primer' | 'experiment' | 'atlas';
   source: {
-    repo: 'donnemartin/system-design-primer' | 'JoaoGeraldes/system-design-playground';
+    repo:
+      | 'donnemartin/system-design-primer'
+      | 'JoaoGeraldes/system-design-playground'
+      | 'abhishekgoyal17/one-stop-system-design-resource'
+      | 'abhishekgoyal17/one-stop-low-level-design-resource';
     path: string;
     label: string;
   };

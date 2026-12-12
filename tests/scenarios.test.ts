@@ -5,13 +5,15 @@ import { Game } from '../src/sim.ts';
 
 describe('Primer scenario pool', () => {
   it('contains a unique, valid scenario for each primer topic', () => {
-    expect(SCENARIO_POOL.length).toBeGreaterThanOrEqual(24);
+    expect(SCENARIO_POOL.length).toBeGreaterThanOrEqual(28);
     expect(new Set(SCENARIO_POOL.map(scenario => scenario.id)).size).toBe(SCENARIO_POOL.length);
 
     for (const scenario of SCENARIO_POOL) {
       expect([
         'donnemartin/system-design-primer',
         'JoaoGeraldes/system-design-playground',
+        'abhishekgoyal17/one-stop-system-design-resource',
+        'abhishekgoyal17/one-stop-low-level-design-resource',
       ]).toContain(scenario.source.repo);
       expect(scenario.stage.r).toBeGreaterThan(0);
       expect(scenario.stage.B).toBeGreaterThan(300);
@@ -61,6 +63,7 @@ describe('Primer scenario pool', () => {
     expect(repos.has('JoaoGeraldes/system-design-playground')).toBe(true);
     expect(SCENARIO_POOL.filter(s => s.source.repo === 'donnemartin/system-design-primer').length).toBeGreaterThanOrEqual(9);
     expect(SCENARIO_POOL.filter(s => s.source.repo === 'JoaoGeraldes/system-design-playground').length).toBeGreaterThanOrEqual(9);
+    expect(SCENARIO_POOL.filter(s => s.source.repo === 'abhishekgoyal17/one-stop-system-design-resource').length).toBe(4);
   });
 
   it('never names the component that solves the level in a hint', () => {
@@ -91,5 +94,66 @@ describe('Primer scenario pool', () => {
     expect(game.N.map(node => node.t)).toEqual(['client', 'db']);
     expect(game.run).toBe(false);
     expect(game.won).toBe(false);
+  });
+
+  it('wins the Atlas boards with a reference topology inside the budget', () => {
+    const boards: Record<string, (game: Game) => void> = {
+      'rate-limiter': game => {
+        const [client, db] = game.N;
+        const limiter = game.mk('rl', 270);
+        const api = game.mk('api', 270);
+        game.connect(client, limiter);
+        game.connect(limiter, api);
+        game.connect(api, db);
+      },
+      'ticket-booking': game => {
+        const [client, db] = game.N;
+        const lb = game.mk('lb', 270);
+        const api = game.mk('api', 200);
+        const cache = game.mk('redis', 340);
+        expect(game.trySetScale(api, 6, 0)).toBe(true);
+        expect(game.trySetScale(db, 3, 0)).toBe(true);
+        game.connect(client, lb);
+        game.connect(lb, api);
+        game.connect(api, cache);
+        game.connect(api, db);
+        game.connect(cache, db);
+      },
+      'stock-book': game => {
+        const [client, db] = game.N;
+        const lb = game.mk('lb', 270);
+        const api = game.mk('api', 200);
+        const router = game.mk('ch', 340);
+        expect(game.trySetScale(api, 4, 0)).toBe(true);
+        expect(game.trySetScale(db, 3, 0)).toBe(true);
+        game.connect(client, lb);
+        game.connect(lb, api);
+        game.connect(api, router);
+        game.connect(router, db);
+      },
+      'file-sync': game => {
+        const [client, db] = game.N;
+        const edge = game.mk('cdn', 180);
+        const api = game.mk('api', 270);
+        const cache = game.mk('redis', 360);
+        expect(game.trySetScale(api, 2, 0)).toBe(true);
+        game.connect(client, edge);
+        game.connect(edge, api);
+        game.connect(api, cache);
+        game.connect(api, db);
+        game.connect(cache, db);
+      },
+    };
+
+    for (const [id, build] of Object.entries(boards)) {
+      const game = new Game();
+      expect(game.loadScenario(id)).toBe(true);
+      build(game);
+      expect(game.cst).toBeLessThanOrEqual(game.S.B);
+      expect(game.startTraffic()).toBe(true);
+      for (let step = 0; step < 900 && !game.won; step++) game.tick(0.1);
+      expect(game.won, id).toBe(true);
+      expect(game.cst).toBeLessThanOrEqual(game.S.B);
+    }
   });
 });

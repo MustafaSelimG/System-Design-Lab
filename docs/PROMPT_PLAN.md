@@ -1,5 +1,35 @@
 # Viber 2027 · Ürün ve Teknik Prompt Planı
 
+## Devam promptu · Atlas boşlukları
+
+## Objective
+Finish the Atlas gaps that this pass did not put on the board. Do not edit scenarios that already exist.
+
+## Context
+The pool is 28 scenarios. New boards: `rate-limiter`, `ticket-booking`, `stock-book`, `file-sync`. The study guide has four new primer pillars and an "Inside the service" tab. Sources: `abhishekgoyal17/one-stop-system-design-resource` and `abhishekgoyal17/one-stop-low-level-design-resource`.
+
+## Target State
+Each item below is either a winnable scenario with a reference-board test, a sim rule that makes that scenario true, or an explicit note that the current engine cannot express it.
+
+## Scope
+- Work only in scenario, sim, knowledge, and study UI files.
+- Do NOT rewrite existing primer or playground scenarios: URL shortener, timeline, news feed, chat, video upload, ride hailing, payments, observability, crawler, search, sales rank, social graph, KV store, scaling, Mint, query cache, or the eight foundations.
+
+## Acceptance Criteria
+- [ ] Unique ID: either a sink for locally generated ids, or leave it documented as impossible on this engine.
+- [ ] Typeahead and notification fan-out: add only if the mechanic is not a reskin of query cache or the queue stages.
+- [ ] Back-of-envelope drill: RPS to storage to bandwidth, per stage, shown before traffic starts.
+- [ ] CAP choice and a region-failover stage, if they are not the same lesson as Stay Up or Reads vs Writes.
+- [ ] LLD practice surface for parking lot, LRU, and one booking hold — classes and one concurrency follow-up, not a second traffic game.
+- [ ] Hints still must not name the solving component. A reference topology must win inside the budget.
+
+## Action Boundaries
+- Proceed on reversible, in-scope edits.
+- Stop before adding a component type the renderer cannot draw.
+
+---
+
+
 ## Ürün hedefi
 
 System design mülakatı kavramlarını, oyuncunun servisleri katmanlara yerleştirip

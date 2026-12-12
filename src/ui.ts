@@ -64,6 +64,7 @@ export class GameUI {
   private readonly studyModalEl = el<HTMLElement>('studyModal');
   private readonly tabNutshellEl = el<HTMLButtonElement>('tabNutshell');
   private readonly tabPrimerEl = el<HTMLButtonElement>('tabPrimer');
+  private readonly tabLldEl = el<HTMLButtonElement>('tabLld');
   private readonly studyCloseBtnEl = el<HTMLButtonElement>('studyCloseBtn');
   private readonly studyBodyEl = el<HTMLElement>('studyBody');
 
@@ -86,7 +87,7 @@ export class GameUI {
   private palettePointerOver = false;
   private paletteFocused = false;
   private flowSig = '';
-  private studyTab: 'nutshell' | 'primer' = 'nutshell';
+  private studyTab: 'nutshell' | 'primer' | 'lld' = 'nutshell';
 
   constructor(
     private readonly game: Game,
@@ -258,6 +259,10 @@ export class GameUI {
       this.studyTab = 'primer';
       this.renderStudyGuide();
     });
+    this.tabLldEl.addEventListener('click', () => {
+      this.studyTab = 'lld';
+      this.renderStudyGuide();
+    });
     this.studyBodyEl.addEventListener('click', e => {
       const scenarioBtn = (e.target as HTMLElement).closest<HTMLElement>('[data-study-scenario]');
       if (!scenarioBtn) return;
@@ -354,13 +359,18 @@ export class GameUI {
   }
 
   private renderStudyGuide(): void {
-    const isNutshell = this.studyTab === 'nutshell';
-    this.tabNutshellEl.classList.toggle('on', isNutshell);
-    this.tabNutshellEl.setAttribute('aria-selected', String(isNutshell));
-    this.tabPrimerEl.classList.toggle('on', !isNutshell);
-    this.tabPrimerEl.setAttribute('aria-selected', String(!isNutshell));
+    const tab = this.studyTab;
+    for (const [id, button] of [
+      ['nutshell', this.tabNutshellEl],
+      ['primer', this.tabPrimerEl],
+      ['lld', this.tabLldEl],
+    ] as const) {
+      const on = tab === id;
+      button.classList.toggle('on', on);
+      button.setAttribute('aria-selected', String(on));
+    }
 
-    if (isNutshell) {
+    if (tab === 'nutshell') {
       const n = KNOWLEDGE_GUIDE.nutshell;
       this.studyBodyEl.innerHTML = `
         <h3>${n.title}</h3>
@@ -390,7 +400,7 @@ export class GameUI {
             .join('')}
         </div>
       `;
-    } else {
+    } else if (tab === 'primer') {
       const p = KNOWLEDGE_GUIDE.primer;
       this.studyBodyEl.innerHTML = `
         <h3>${p.title}</h3>
@@ -421,6 +431,34 @@ export class GameUI {
               .join('')}
           </tbody>
         </table>
+      `;
+    } else {
+      const lld = KNOWLEDGE_GUIDE.lld;
+      this.studyBodyEl.innerHTML = `
+        <h3>${lld.title}</h3>
+        <p class="study-lede">${lld.lede}</p>
+        <div class="study-grid">
+          ${lld.pillars
+            .map(
+              pillar => `<div class="study-box">
+                <strong>${pillar.heading}</strong>
+                <p>${pillar.summary}</p>
+                <ul>${pillar.bullets.map(b => `<li>${b}</li>`).join('')}</ul>
+              </div>`
+            )
+            .join('')}
+        </div>
+        <h4>Classic problems</h4>
+        <div class="study-signals">
+          ${lld.problems
+            .map(
+              problem => `<div class="study-signal">
+                <div><b>${problem.name}</b><span>${problem.teaches}</span></div>
+                ${problem.scenarioId ? `<button type="button" data-study-scenario="${problem.scenarioId}">Try</button>` : ''}
+              </div>`
+            )
+            .join('')}
+        </div>
       `;
     }
   }
@@ -462,13 +500,27 @@ export class GameUI {
     this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('on'), 4200);
   }
 
-  showEnd(html: string, btnLabel: string, onDismiss: () => void): void {
-    this.endCardEl.innerHTML = `${html}<br><br><button class="go" id="eb">${btnLabel}</button>`;
+  showEnd(
+    html: string,
+    btnLabel: string,
+    onDismiss: () => void,
+    secondary?: { label: string; onDismiss: () => void }
+  ): void {
+    const secondaryButton = secondary
+      ? `<button id="secondaryEb" type="button">${secondary.label}</button>`
+      : '';
+    this.endCardEl.innerHTML = `${html}<br><br><button class="go" id="eb">${btnLabel}</button>${secondaryButton}`;
     this.endEl.classList.add('on');
     el<HTMLButtonElement>('eb').addEventListener('click', () => {
       this.endEl.classList.remove('on');
       onDismiss();
     });
+    if (secondary) {
+      el<HTMLButtonElement>('secondaryEb').addEventListener('click', () => {
+        this.endEl.classList.remove('on');
+        secondary.onDismiss();
+      });
+    }
   }
 
   showGameOver(onRestart: () => void): void {
@@ -479,11 +531,20 @@ export class GameUI {
     );
   }
 
-  showWinStage(stage: Stage, last: boolean, onNext: () => void): void {
+  showWinStage(
+    stage: Stage,
+    last: boolean,
+    onNext: () => void,
+    onExperiment: () => void
+  ): void {
     this.showEnd(
       `<div class="big">${last ? '🏆' : '✅'}</div><h2>${stage.t}</h2><p>📖 ${stage.l}</p>`,
       last ? 'Play from the beginning' : 'Next stage ▶',
-      onNext
+      onNext,
+      {
+        label: 'Experiment with this architecture',
+        onDismiss: onExperiment,
+      }
     );
   }
 
@@ -704,8 +765,10 @@ export class GameUI {
 
     if (this.game.run) {
       this.susWrapEl.style.display = 'block';
-      this.susBarEl.style.width = `${clamp((this.game.sus / targetSec) * 100, 0, 100)}%`;
-      this.susTxtEl.textContent = `Stability: ${this.game.sus.toFixed(1)} / ${targetSec} sec`;
+      const validationProgress = this.game.validating ? this.game.validation : this.game.sus;
+      const phase = this.game.validating ? 'Validation' : 'Stability';
+      this.susBarEl.style.width = `${clamp((validationProgress / targetSec) * 100, 0, 100)}%`;
+      this.susTxtEl.textContent = `${phase}: ${validationProgress.toFixed(1)} / ${targetSec} sec`;
     } else {
       this.susWrapEl.style.display = 'none';
     }

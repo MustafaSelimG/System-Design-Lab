@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { Game } from '../src/sim.ts';
+import { Game, VALIDATION_SECONDS } from '../src/sim.ts';
 import { ST } from '../src/constants.ts';
 import type { SimNode } from '../src/types.ts';
 import { VfxSystem } from '../src/vfx.ts';
@@ -162,6 +162,26 @@ describe('Stage 7 · final 1M RPS', () => {
     }, 60);
     expect(g.won).toBe(true);
     expect(g.cst).toBeLessThanOrEqual(ST[7].B);
+  });
+
+  describe('Validation phase', () => {
+    it('starts validation after stability and wins only after validation completes', () => {
+      const g = new Game();
+      const client = g.N[0];
+      const db = g.N[1];
+      const a = api(g, 1, true);
+      g.connect(client, a);
+      g.connect(a, db);
+      g.startTraffic();
+
+      for (let i = 0; i < 400 && !g.validating; i++) g.tick(0.1);
+      expect(g.validating).toBe(true);
+      expect(g.won).toBe(false);
+
+      for (let i = 0; i < 100 && !g.won; i++) g.tick(0.1);
+      expect(g.validation).toBeGreaterThanOrEqual(VALIDATION_SECONDS);
+      expect(g.won).toBe(true);
+    });
   });
 });
 

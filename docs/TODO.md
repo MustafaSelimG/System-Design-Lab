@@ -1,5 +1,16 @@
 # Viber 27 · TODO
 
+## Atlas kaynakları (bu tur)
+
+`one-stop-system-design-resource` ve `one-stop-low-level-design-resource` havuzla karşılaştırıldı. URL shortener, feed, chat, ödeme, Uber, crawler, KV, cache, kuyruk ve gözlemlenebilirlik zaten vardı; o senaryolar değiştirilmedi.
+
+- [x] Yeni ve kazanılabilir dört tahta: Rate Limiter, Ticket Booking, Stock Order Book, File Sync.
+- [x] Rehbere rate limiting, teslimat garantisi, consistent hashing, retry / bulkhead / circuit breaker eklendi.
+- [x] "Inside the service" sekmesi: sınıf, state/strategy, eşzamanlılık ve klasik LLD problemleri.
+- [ ] Simülasyonda yerel kimlik üretimi olmadığı için Unique ID senaryosu yok.
+- [ ] Typeahead, bildirim çoğaltma, saga ve arama dizini ayrı bileşen istiyor; tahta olarak eklenmedi.
+- [ ] Parking lot, LRU, asansör için çalışan sınıf tasarımı yüzeyi yok; yalnız rehberde duruyorlar.
+
 ## Bu turda tamamlandı
 
 - [x] Ürün adı her yerde **Viber 27**. "0 → 1M RPS 3D" başlığı kaldırıldı.
