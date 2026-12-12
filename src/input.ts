@@ -1,18 +1,28 @@
 import { LX, LY, TY } from './constants.ts';
-import { portSideAt } from './connection.ts';
+import {
+  boardToScreen,
+  findSnapTarget,
+  hitEdgeAt,
+  portCoords,
+  portSideAt,
+  type PortSide,
+  type SnapTarget,
+} from './connection.ts';
 import { audio } from './audio.ts';
 import type { DraftLink, StudioScene } from './scene.ts';
 import { BOARD_H, clamp, type Game } from './sim.ts';
-import type { NodeTypeId, SimNode } from './types.ts';
-import { portIn, portOut } from './vfx.ts';
+import type { NodeTypeId, SimEdge, SimNode } from './types.ts';
+import { curvePoint, curvePointRaw } from './vfx.ts';
 
 export interface InputCallbacks {
   onSelect: (node: SimNode | null) => void;
+  onEdgeSelect?: (edge: SimEdge | null) => void;
   onToast: (html: string) => void;
 }
 
 export class InputController {
   selected: SimNode | null = null;
+  selectedEdge: SimEdge | null = null;
   draftLink: DraftLink | null = null;
 
   private movingNode: { node: SimNode; dy: number } | null = null;
@@ -68,8 +78,74 @@ export class InputController {
 
   select(node: SimNode | null): void {
     if (!node) this.clearLinkMode();
+    if (node) this.selectEdge(null);
     this.selected = node;
     this.cb.onSelect(node);
+  }
+
+  selectEdge(edge: SimEdge | null): void {
+    this.selectedEdge = edge;
+    this.cb.onEdgeSelect?.(edge);
+  }
+
+  connectNodes(source: SimNode, target: SimNode): boolean {
+    if (source === target || target.t === 'client') return false;
+    if (this.game.E.some(edge => edge.a === source && edge.b === target)) {
+      this.cb.onToast('This connection already exists.');
+      return false;
+    }
+    const advice = this.game.connectionAdvice(source, target);
+    if (advice) {
+      this.cb.onToast(`⚠️ ${advice.problem} <b>Suggestion:</b> ${advice.suggestion}`);
+    }
+    this.game.connect(source, target);
+    audio.play('link');
+    this.select(target);
+    return true;
+  }
+
+  getWireOverlayGeometry(): {
+    draftPoints: Array<{ x: number; y: number }>;
+    snapScreen: { x: number; y: number } | null;
+    cableScreen: { x: number; y: number } | null;
+  } {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    let draftPoints: Array<{ x: number; y: number }> = [];
+    let snapScreen: { x: number; y: number } | null = null;
+
+    if (this.draftLink) {
+      const fromPort: PortSide = this.draftLink.fromPort ?? 'out';
+      const snap: SnapTarget | null = findSnapTarget(
+        this.game.N,
+        this.game.E,
+        this.draftLink.from,
+        this.draftLink.x,
+        this.draftLink.y
+      );
+      const start = portCoords(this.draftLink.from, fromPort);
+      const endX = snap ? snap.x : this.draftLink.x;
+      const endY = snap ? snap.y : this.draftLink.y;
+      const dir: 1 | -1 = fromPort === 'out' ? 1 : -1;
+      draftPoints = [];
+      for (let i = 0; i <= 14; i++) {
+        const pt = curvePointRaw(start.x, start.y, endX, endY, i / 14, dir);
+        draftPoints.push(boardToScreen(this.studio.camera, pt.x, pt.y, w, h, pt.z));
+      }
+      if (snap) {
+        snapScreen = boardToScreen(this.studio.camera, snap.x, snap.y, w, h, 0.22);
+      }
+    }
+
+    let cableScreen: { x: number; y: number } | null = null;
+    if (this.selectedEdge && this.game.E.includes(this.selectedEdge)) {
+      const mid = curvePoint(this.selectedEdge.a, this.selectedEdge.b, 0.5);
+      cableScreen = boardToScreen(this.studio.camera, mid.x, mid.y, w, h, mid.z);
+    } else if (this.selectedEdge) {
+      this.selectEdge(null);
+    }
+
+    return { draftPoints, snapScreen, cableScreen };
   }
 
   startLinkFrom(node: SimNode): void {
@@ -134,9 +210,17 @@ export class InputController {
         return;
       }
 
+      if (hit && e.shiftKey && this.selected && this.selected !== hit && hit.t !== 'client') {
+        if (this.connectNodes(this.selected, hit)) {
+          this.cb.onToast(`Link added: <b>${TY[this.selected.t]?.n ?? ''}</b> → <b>${TY[hit.t].n}</b>.`);
+        }
+        return;
+      }
+
       if (hit) {
         const fromPort = portSideAt(hit, pt.x, pt.y);
         if (fromPort) {
+          this.selectEdge(null);
           this.draftLink = { from: hit, x: pt.x, y: pt.y, fromPort };
           this.studio.renderer.domElement.classList.add('connection-mode');
           return;
@@ -146,18 +230,22 @@ export class InputController {
         return;
       }
 
-      const edgeHit = this.game.E.find(edge => {
-        const A = portOut(edge.a);
-        const B = portIn(edge.b);
-        return Math.hypot(pt.x - (A.x + B.x) / 2, pt.y - (A.y + B.y) / 2) <= 16;
-      });
+      const edgeHit = hitEdgeAt(this.game.E, pt.x, pt.y);
       if (edgeHit) {
-        this.game.removeEdge(edgeHit);
-        audio.play('unlink');
+        if (e.shiftKey) {
+          this.game.removeEdge(edgeHit);
+          this.selectEdge(null);
+          audio.play('unlink');
+        } else {
+          this.select(null);
+          this.selectEdge(edgeHit);
+          audio.play('pop');
+        }
         return;
       }
 
       this.select(null);
+      this.selectEdge(null);
     });
 
     canvas.addEventListener('pointermove', e => {
@@ -208,6 +296,22 @@ export class InputController {
       this.draftLink = null;
       this.movingNode = null;
       this.studio.renderer.domElement.classList.remove('connection-mode');
+    });
+
+    canvas.addEventListener(
+      'wheel',
+      e => {
+        e.preventDefault();
+        this.studio.zoomCamera(e.deltaY);
+      },
+      { passive: false }
+    );
+
+    canvas.addEventListener('dblclick', e => {
+      const pt = this.studio.screenToBoard(e.clientX, e.clientY);
+      if (!this.hitNode(pt.x, pt.y)) {
+        this.studio.resetZoom();
+      }
     });
   }
 
@@ -267,6 +371,10 @@ export class InputController {
     });
 
     window.addEventListener('keydown', e => {
+      if (e.key === '0' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)) {
+        this.studio.resetZoom();
+        return;
+      }
       if (e.key === 'Escape' && this.linkFrom) {
         this.clearLinkMode();
         this.cb.onToast('Connection mode closed.');
@@ -279,6 +387,10 @@ export class InputController {
       if ((e.key === 'Delete' || e.key === 'Backspace') && this.selected && this.selected.t !== 'client') {
         this.game.removeNode(this.selected);
         this.select(null);
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && this.selectedEdge) {
+        this.game.removeEdge(this.selectedEdge);
+        this.selectEdge(null);
+        audio.play('unlink');
       }
     });
   }

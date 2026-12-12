@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TY } from '../src/constants.ts';
-import { portSideAt } from '../src/connection.ts';
+import { findSnapTarget, portSideAt } from '../src/connection.ts';
 import { Game } from '../src/sim.ts';
 import { portIn, portOut } from '../src/vfx.ts';
 
@@ -40,6 +40,20 @@ describe('System Design Playground app criteria', () => {
     expect(portSideAt(node, node.x, node.y)).toBeNull();
     // A wider port target makes the cable start easier on touch screens.
     expect(portSideAt(node, output.x + 40, output.y)).toBe('out');
+  });
+
+  it('snaps to either target port without requiring a wiring direction', () => {
+    const game = new Game();
+    const from = game.N[1];
+    const target = game.mk('api', 270);
+    const input = portIn(target);
+    const output = portOut(target);
+
+    expect(findSnapTarget(game.N, game.E, from, input.x, input.y)?.side).toBe('in');
+    expect(findSnapTarget(game.N, game.E, from, output.x, output.y)?.side).toBe('out');
+
+    game.connect(target, from);
+    expect(findSnapTarget(game.N, game.E, from, input.x, input.y)).toBeNull();
   });
 
   it('reports app-style flow errors and suggestions', () => {

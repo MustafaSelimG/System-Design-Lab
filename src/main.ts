@@ -1,74 +1,134 @@
-import './style.css';
 import { audio } from './audio.ts';
 import { InputController } from './input.ts';
-import type { PlayerCustomization, PlayerMood } from './player.ts';
+import type { PlayerMood } from './player.ts';
+import type {
+  BeardOption,
+  GlassesOption,
+  HairColor,
+  HairStyle,
+  HeadsetOption,
+  Outfit,
+  SkinTone,
+  StationAngle,
+} from './player-options.ts';
+import { DEFAULT_CUSTOMIZATION } from './player-options.ts';
 import { StudioScene } from './scene.ts';
 import { Game } from './sim.ts';
-import type { SimNode } from './types.ts';
+import type { FixSuggestion, SimNode } from './types.ts';
 import { GameUI } from './ui.ts';
 import { VfxSystem } from './vfx.ts';
+import './style.css';
 
 function showBootError(): void {
-  const spinner = document.querySelector<HTMLElement>('#boot i');
   const errEl = document.getElementById('bootErr');
-  if (spinner) spinner.style.display = 'none';
   if (errEl) errEl.style.display = 'block';
 }
 
-function setupCustomization(studio: StudioScene): void {
-  const button = document.getElementById('customizeBtn') as HTMLButtonElement | null;
-  const panel = document.getElementById('customizePanel');
-  const close = document.getElementById('customizeClose') as HTMLButtonElement | null;
-  const outfit = document.getElementById('outfitSelect') as HTMLSelectElement | null;
-  const hairStyle = document.getElementById('hairStyleSelect') as HTMLSelectElement | null;
-  const hairColor = document.getElementById('hairColorSelect') as HTMLSelectElement | null;
-  const skinTone = document.getElementById('skinToneSelect') as HTMLSelectElement | null;
-  const headset = document.getElementById('headsetSelect') as HTMLSelectElement | null;
-  if (!button || !panel || !close || !outfit || !hairStyle || !hairColor || !skinTone || !headset) return;
+type PoseOverride = 'auto' | 'busy' | 'coffee';
+
+function setupCustomization(studio: StudioScene): () => PoseOverride {
+  const customizeBtn = document.getElementById('customizeBtn') as HTMLButtonElement | null;
+  const customizePanel = document.getElementById('customizePanel');
+  const customizeClose = document.getElementById('customizeClose') as HTMLButtonElement | null;
+  const outfitSelect = document.getElementById('outfitSelect') as HTMLSelectElement | null;
+  const hairStyleSelect = document.getElementById('hairStyleSelect') as HTMLSelectElement | null;
+  const hairColorSelect = document.getElementById('hairColorSelect') as HTMLSelectElement | null;
+  const skinToneSelect = document.getElementById('skinToneSelect') as HTMLSelectElement | null;
+  const beardSelect = document.getElementById('beardSelect') as HTMLSelectElement | null;
+  const glassesSelect = document.getElementById('glassesSelect') as HTMLSelectElement | null;
+  const headsetSelect = document.getElementById('headsetSelect') as HTMLSelectElement | null;
+  const angleSelect = document.getElementById('angleSelect') as HTMLSelectElement | null;
+  const poseSelect = document.getElementById('poseSelect') as HTMLSelectElement | null;
+  const anglePills = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-quick-angle]'));
+
+  let current = { ...DEFAULT_CUSTOMIZATION };
+  let poseOverride: PoseOverride = 'auto';
+
+  const syncControls = (): void => {
+    if (outfitSelect) outfitSelect.value = current.outfit;
+    if (hairStyleSelect) hairStyleSelect.value = current.hairStyle;
+    if (hairColorSelect) hairColorSelect.value = current.hairColor;
+    if (skinToneSelect) skinToneSelect.value = current.skinTone;
+    if (beardSelect) beardSelect.value = current.beard;
+    if (glassesSelect) glassesSelect.value = current.glasses;
+    if (headsetSelect) headsetSelect.value = current.headset;
+    if (angleSelect) angleSelect.value = current.angle;
+    anglePills.forEach(btn => {
+      btn.classList.toggle('on', btn.dataset.quickAngle === current.angle);
+    });
+  };
 
   const apply = (): void => {
-    const options: Partial<PlayerCustomization> = {
-      outfit: outfit.value as PlayerCustomization['outfit'],
-      hairStyle: hairStyle.value as PlayerCustomization['hairStyle'],
-      hairColor: hairColor.value as PlayerCustomization['hairColor'],
-      skinTone: skinTone.value as PlayerCustomization['skinTone'],
-      headset: headset.value as PlayerCustomization['headset'],
+    current = {
+      outfit: (outfitSelect?.value as Outfit | undefined) ?? current.outfit,
+      hairStyle: (hairStyleSelect?.value as HairStyle | undefined) ?? current.hairStyle,
+      hairColor: (hairColorSelect?.value as HairColor | undefined) ?? current.hairColor,
+      skinTone: (skinToneSelect?.value as SkinTone | undefined) ?? current.skinTone,
+      beard: (beardSelect?.value as BeardOption | undefined) ?? current.beard,
+      glasses: (glassesSelect?.value as GlassesOption | undefined) ?? current.glasses,
+      headset: (headsetSelect?.value as HeadsetOption | undefined) ?? current.headset,
+      angle: (angleSelect?.value as StationAngle | undefined) ?? current.angle,
     };
-    studio.setPlayerCustomization(options);
+    syncControls();
+    studio.setPlayerCustomization(current);
   };
 
   const setOpen = (open: boolean): void => {
-    panel.classList.toggle('on', open);
-    button.setAttribute('aria-expanded', String(open));
+    customizePanel?.classList.toggle('on', open);
+    customizeBtn?.setAttribute('aria-expanded', String(open));
   };
 
-  button.addEventListener('click', () => setOpen(!panel.classList.contains('on')));
-  close.addEventListener('click', () => setOpen(false));
-  for (const select of [outfit, hairStyle, hairColor, skinTone, headset]) {
-    select.addEventListener('change', apply);
-  }
-  apply();
+  customizeBtn?.addEventListener('click', () => {
+    setOpen(!customizePanel?.classList.contains('on'));
+  });
+  customizeClose?.addEventListener('click', () => setOpen(false));
+
+  [
+    outfitSelect,
+    hairStyleSelect,
+    hairColorSelect,
+    skinToneSelect,
+    beardSelect,
+    glassesSelect,
+    headsetSelect,
+    angleSelect,
+  ].forEach(sel => sel?.addEventListener('change', apply));
+
+  poseSelect?.addEventListener('change', () => {
+    poseOverride = (poseSelect.value as PoseOverride | undefined) ?? 'auto';
+  });
+
+  anglePills.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const nextAngle = btn.dataset.quickAngle as StationAngle | undefined;
+      if (!nextAngle) return;
+      current.angle = nextAngle;
+      if (angleSelect) angleSelect.value = nextAngle;
+      syncControls();
+      studio.setPlayerCustomization(current);
+    });
+  });
+
+  syncControls();
+  studio.setPlayerCustomization(current);
+  return () => poseOverride;
 }
 
 function bootstrap(): void {
-  const glContainer = document.getElementById('gl');
-  const palEl = document.getElementById('pal');
   const bootEl = document.getElementById('boot');
-  if (!glContainer || !palEl || !bootEl) {
-    showBootError();
-    return;
-  }
+  const glEl = document.getElementById('gl');
+  const palEl = document.getElementById('pal');
+  if (!bootEl || !glEl || !palEl) return;
 
   let studio: StudioScene;
   try {
-    studio = new StudioScene(glContainer);
-  } catch (err) {
-    console.error('WebGL initialization failed:', err);
+    studio = new StudioScene(glEl);
+  } catch {
     showBootError();
     return;
   }
 
-  setupCustomization(studio);
+  const getPoseOverride = setupCustomization(studio);
 
   const vfx = new VfxSystem();
   let ui: GameUI;
@@ -79,17 +139,17 @@ function bootstrap(): void {
       vfx.addRing(x, y);
       audio.play('pop');
     },
-    onLose: livesLeft => {
-      studio.shake();
+    onLose: () => {
       audio.play('bad');
-      ui.toast(`⚠️ <b>Outage!</b> Success fell below 50%. Lives left: ${livesLeft}`);
+      studio.shake();
+      ui.toast(`⚠️ System outage! <b>${game.lives}</b> lives remaining.`);
     },
     onGameOver: () => {
-      studio.shake();
       audio.play('bad');
       ui.showGameOver(() => {
         game.resetAfterGameOver();
         input.select(null);
+        input.selectEdge(null);
         ui.syncStage();
       });
     },
@@ -99,6 +159,7 @@ function bootstrap(): void {
       ui.showWinStage(stage, last, () => {
         game.advanceStage();
         input.select(null);
+        input.selectEdge(null);
         ui.syncStage();
       });
     },
@@ -131,17 +192,49 @@ function bootstrap(): void {
     audio.play('pop');
   };
 
-  ui = new GameUI(
-    game,
-    () => {
+  ui = new GameUI(game, {
+    onScenarioChanged: () => {
       input.select(null);
+      input.selectEdge(null);
     },
-    handleNodeAction,
-    () => input.select(null)
-  );
+    onNodeAction: handleNodeAction,
+    onQuickFix: (node, action: NonNullable<FixSuggestion['action']>) => {
+      if (!game.applyQuickFix(node, action)) {
+        ui.toast('Quick fix unavailable under the current stage budget or unlock tier.');
+        return;
+      }
+      vfx.addRing(node.x, node.y);
+      audio.play('pop');
+    },
+    onQuickLink: (source, target) => {
+      input.connectNodes(source, target);
+    },
+    onBoardChanged: () => {
+      input.select(null);
+      input.selectEdge(null);
+    },
+    onFlipEdge: edge => {
+      if (game.flipEdge(edge)) {
+        audio.play('link');
+        ui.toast('⇄ Connection direction reversed.');
+      } else {
+        ui.toast('Cannot reverse this connection (would duplicate an edge or target Users).');
+      }
+    },
+    onDeleteEdge: edge => {
+      game.removeEdge(edge);
+      input.selectEdge(null);
+      audio.play('unlink');
+    },
+    onFocusNode: nodeId => {
+      const found = game.N.find(n => n.id === nodeId) ?? null;
+      if (found) input.select(found);
+    },
+  });
 
   input = new InputController(game, studio, palEl, {
     onSelect: node => ui.syncInspector(node),
+    onEdgeSelect: edge => ui.syncEdgeSelection(edge),
     onToast: html => ui.toast(html),
   });
 
@@ -170,17 +263,22 @@ function bootstrap(): void {
     vfx.step(game, dt);
 
     const active = game.RR >= 1;
-    const mood: PlayerMood = game.won
-      ? 'win'
-      : !game.run
-        ? 'idle'
-        : active && game.succ < 0.5
-          ? 'down'
-          : active && game.succ < 0.95
-            ? 'busy'
-            : 'idle';
+    const pose = getPoseOverride();
+    const mood: PlayerMood =
+      pose !== 'auto'
+        ? pose
+        : game.won
+          ? 'win'
+          : !game.run
+            ? 'idle'
+            : active && game.succ < 0.5
+              ? 'down'
+              : active && game.succ < 0.95
+                ? 'busy'
+                : 'idle';
 
     studio.render(now, game, vfx, mood, input.selected, input.draftLink);
+    ui.syncWireOverlay(input.getWireOverlayGeometry());
     ui.syncHud();
 
     inspTimer += dt;

@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { createComposer, type ComposerBundle } from './studio-lighting.ts';
+import { mountGltfDeveloper, type MountedDeveloper } from './character-integration.ts';
+import { stateForEvent } from './character-integration.ts';
+import { HAIR_COLORS, OUTFIT_COLORS, SKIN_COLORS, resolveCustomization } from './player-options.ts';
 import { LN, LX, LY, TY, UN } from './constants.ts';
 import { drawNodeCard } from './logos.ts';
 import {
@@ -67,7 +72,11 @@ export class StudioScene {
   readonly camera: THREE.PerspectiveCamera;
   readonly isMobile: boolean;
 
+  private readonly composerBundle: ComposerBundle | null = null;
+
   private readonly player: PlayerRig;
+  private gltfMounted: MountedDeveloper | null = null;
+  private lastRenderMs = 0;
   private readonly layers: LayerVisual[] = [];
   private readonly nodeMap = new Map<SimNode, NodeVisual>();
   private readonly edgeMap = new Map<SimEdge, EdgeVisual>();
@@ -89,6 +98,9 @@ export class StudioScene {
 
   private pointerNormX = 0;
   private pointerNormY = 0;
+  private baseCameraZ = 9.5;
+  private zoomScale = 1;
+  private targetZoomScale = 1;
 
   constructor(container: HTMLElement) {
     this.isMobile = window.matchMedia('(pointer:coarse)').matches || window.innerWidth < 760;
@@ -106,16 +118,33 @@ export class StudioScene {
       failIfMajorPerformanceCaveat: false,
     });
     this.renderer.setPixelRatio(Math.min(this.isMobile ? 1.5 : 2, window.devicePixelRatio || 1));
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = !this.isMobile;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(this.renderer.domElement);
 
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const roomEnv = new RoomEnvironment();
+    this.scene.environment = pmrem.fromScene(roomEnv, 0.04).texture;
+    roomEnv.dispose();
+    pmrem.dispose();
+
     this.fit();
 
-    // Lighting
-    this.scene.add(new THREE.AmbientLight(0x6070b0, 0.55));
-    const keyLight = new THREE.DirectionalLight(0xdbe7ff, 1.1);
-    keyLight.position.set(-4, 6, 6);
+    if (!this.isMobile) {
+      try {
+        this.composerBundle = createComposer(this.renderer, this.scene, this.camera);
+      } catch {
+        this.composerBundle = null;
+      }
+    }
+
+    // 3-Point Stylized Studio Lighting
+    this.scene.add(new THREE.AmbientLight(0x52629e, 0.42));
+    const keyLight = new THREE.DirectionalLight(0xfff1de, 1.45);
+    keyLight.position.set(-4, 6, 7);
     keyLight.castShadow = !this.isMobile;
     keyLight.shadow.mapSize.set(this.isMobile ? 512 : 1024, this.isMobile ? 512 : 1024);
     Object.assign(keyLight.shadow.camera, {
@@ -128,6 +157,14 @@ export class StudioScene {
     });
     keyLight.shadow.camera.updateProjectionMatrix();
     this.scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0x7dd3fc, 0.52);
+    fillLight.position.set(5, 2, 6);
+    this.scene.add(fillLight);
+
+    const characterRim = new THREE.DirectionalLight(0x38bdf8, 1.35);
+    characterRim.position.set(2.5, 1.5, 1.2);
+    this.scene.add(characterRim);
 
     const screenGlow = new THREE.PointLight(0x7dd3fc, 1.4, 9);
     screenGlow.position.set(0, -0.6, 2.6);
@@ -276,6 +313,16 @@ export class StudioScene {
     this.scene.add(this.sparkMesh);
 
     this.player = createPlayer(this.scene, this.isMobile);
+
+    if (typeof __HAS_GLB_CHARACTER__ !== 'undefined' && __HAS_GLB_CHARACTER__) {
+      void mountGltfDeveloper(this.scene, this.renderer, {
+        position: new THREE.Vector3(0, -2.18, 4.04),
+        trackPointer: false,
+        lockHipsXZ: true,
+      }).then(mounted => {
+        if (mounted) this.gltfMounted = mounted;
+      });
+    }
   }
 
   private createGlowTexture(): THREE.CanvasTexture {
@@ -296,17 +343,41 @@ export class StudioScene {
     const h = window.innerHeight;
     const aspect = w / h;
     this.renderer.setSize(w, h);
+    this.composerBundle?.resize(w, h);
     this.camera.aspect = aspect;
     this.camera.fov = aspect < 1 ? 58 : 46;
-    this.camera.position.z = Math.max(
+    this.baseCameraZ = Math.max(
       9.5,
       5.5 / (Math.tan((this.camera.fov * Math.PI) / 360) * aspect)
     );
+    this.camera.position.z = Math.max(5.7, this.baseCameraZ * this.zoomScale);
     this.camera.updateProjectionMatrix();
+  }
+
+  zoomCamera(deltaY: number): void {
+    const step = Math.exp(clamp(deltaY, -240, 240) * 0.0012);
+    const minScale = Math.max(0.45, 5.7 / Math.max(1, this.baseCameraZ));
+    this.targetZoomScale = clamp(this.targetZoomScale * step, minScale, 1.9);
+  }
+
+  resetZoom(): void {
+    this.targetZoomScale = 1;
   }
 
   setPlayerCustomization(options: Partial<PlayerCustomization>): void {
     this.player.setCustomization(options);
+    if (this.gltfMounted) {
+      const c = resolveCustomization(options);
+      this.gltfMounted.dev.setAppearance({
+        outfitColor: `#${OUTFIT_COLORS[c.outfit].toString(16).padStart(6, '0')}`,
+        skinTone: `#${SKIN_COLORS[c.skinTone].toString(16).padStart(6, '0')}`,
+        hairColor: `#${HAIR_COLORS[c.hairColor].toString(16).padStart(6, '0')}`,
+        hairStyle: c.hairStyle,
+        beard: c.beard === 'stubble',
+        glasses: c.glasses === 'round',
+        headset: c.headset === 'on',
+      });
+    }
   }
 
   setPointerParallax(clientX: number, clientY: number): void {
@@ -360,10 +431,10 @@ export class StudioScene {
     lv.tex.needsUpdate = true;
   }
 
-  private syncLayers(now: number, stageIndex: number): void {
+  private syncLayers(now: number, game: Game): void {
     const unlockKeys = Object.keys(UN) as Array<Exclude<NodeTypeId, 'client'>>;
     this.layers.forEach((lv, i) => {
-      const open = i === 0 || unlockKeys.some(k => LY[k] === i && stageIndex >= UN[k]);
+      const open = i === 0 || unlockKeys.some(k => LY[k] === i && game.unlocked(k));
       if (open !== lv.open) {
         lv.open = open;
         this.paintLayerLabel(lv, i, open);
@@ -377,17 +448,20 @@ export class StudioScene {
 
   private createNodeVisual(node: SimNode): NodeVisual {
     const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 256;
+    canvas.width = 1024;
+    canvas.height = 512;
     const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
 
-    const sideMat = new THREE.MeshStandardMaterial({ color: 0x111633, roughness: 0.5, metalness: 0.3 });
+    const sideMat = new THREE.MeshStandardMaterial({ color: 0x111633, roughness: 0.45, metalness: 0.25 });
     const frontMat = new THREE.MeshStandardMaterial({
       map: tex,
-      roughness: 0.35,
-      metalness: 0.2,
-      emissive: 0x0c1028,
-      emissiveIntensity: 0.6,
+      emissiveMap: tex,
+      emissive: 0xffffff,
+      emissiveIntensity: 0.58,
+      roughness: 0.42,
+      metalness: 0.04,
     });
     const body = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.66, 0.14), [
       sideMat,
@@ -598,12 +672,43 @@ export class StudioScene {
     selected: SimNode | null,
     draft: DraftLink | null
   ): void {
-    this.syncLayers(now, game.si);
+    const dt = this.lastRenderMs ? Math.min(0.05, Math.max(0.001, (now - this.lastRenderMs) / 1000)) : 1 / 60;
+    this.lastRenderMs = now;
+
+    this.syncLayers(now, game);
     this.syncEdges(game, draft);
     this.syncNodes(now, game, selected);
     this.syncParticles(vfx);
     this.syncRings(vfx);
-    this.player.update(now / 1000, mood);
+
+    const look = { x: this.pointerNormX * 2, y: -this.pointerNormY * 2 };
+    this.player.update(now / 1000, mood, look, {
+      rps: game.RR,
+      succ: game.succ,
+      latMs: game.lat * 1.8,
+      nodes: game.N.length,
+      edges: game.E.length,
+    });
+
+    if (this.gltfMounted) {
+      const ev =
+        mood === 'coffee'
+          ? 'coffee-break'
+          : mood === 'down'
+            ? 'incident'
+            : mood === 'win'
+              ? 'deploy-success'
+              : mood === 'busy'
+                ? 'coding'
+                : 'idle';
+      this.gltfMounted.dev.setState(stateForEvent(ev));
+      this.gltfMounted.dev.setLookTarget(look.x, look.y);
+      this.gltfMounted.dev.update(dt);
+    }
+
+    this.zoomScale += (this.targetZoomScale - this.zoomScale) * 0.14;
+    const desiredZ = Math.max(5.7, this.baseCameraZ * this.zoomScale);
+    this.camera.position.z += (desiredZ - this.camera.position.z) * 0.18;
 
     const viewHalfWidth =
       this.camera.position.z * Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.aspect;
@@ -615,6 +720,10 @@ export class StudioScene {
     this.camera.position.y += (0.2 - this.pointerNormY * 0.6 - this.camera.position.y) * 0.04;
     this.camera.lookAt(0, -0.6, 0);
 
-    this.renderer.render(this.scene, this.camera);
+    if (this.composerBundle) {
+      this.composerBundle.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
   }
 }

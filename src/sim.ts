@@ -191,6 +191,57 @@ export class Game {
     return TY[n.t].fixes?.[0];
   }
 
+  /** Reverse an edge's direction when a wire was dragged backwards. */
+  flipEdge(edge: SimEdge): boolean {
+    if (!this.E.includes(edge)) return false;
+    const nextFrom = edge.b;
+    const nextTo = edge.a;
+    if (nextTo.t === 'client') return false;
+    if (this.E.some(other => other !== edge && other.a === nextFrom && other.b === nextTo)) {
+      return false;
+    }
+    edge.a = nextFrom;
+    edge.b = nextTo;
+    edge.f = 0;
+    return true;
+  }
+
+  /** Apply a one-click fix suggestion from the inspector/flow checker. */
+  applyQuickFix(node: SimNode, action: NonNullable<FixSuggestion['action']>): boolean {
+    if (!this.N.includes(node)) return false;
+    if (action === 'add-copy') {
+      return this.trySetScale(node, node.k + 1, node.big);
+    }
+    if (action === 'scale') {
+      if (!node.big && this.trySetScale(node, node.k, 1)) return true;
+      return this.trySetScale(node, node.k + 2, node.big);
+    }
+
+    const targetType: NodeTypeId =
+      action === 'cache' ? 'redis' : action === 'replica' ? 'rep' : 'ch';
+    if (!this.godMode && !this.unlocked(targetType)) return false;
+
+    const existing = this.N.find(candidate => candidate.t === targetType);
+    const helper = existing ?? this.tryMk(targetType, clamp(node.y + (existing ? 0 : 95), 90, BOARD_H - 90));
+    if (!helper) return false;
+
+    if (targetType === 'redis') {
+      const apiSource = this.E.find(e => e.b === node && e.a.t === 'api')?.a ?? this.N.find(n => n.t === 'api');
+      if (apiSource) this.connect(apiSource, helper);
+      this.connect(helper, node);
+    } else if (targetType === 'rep') {
+      const dbNode = this.N.find(n => n.t === 'db');
+      const apiSource = this.E.find(e => e.b === node && e.a.t === 'api')?.a ?? this.N.find(n => n.t === 'api');
+      if (apiSource) this.connect(apiSource, helper);
+      if (dbNode && dbNode !== helper) this.connect(helper, dbNode);
+    } else {
+      const apiSource = this.E.find(e => e.b === node && e.a.t === 'api')?.a;
+      if (apiSource) this.connect(apiSource, helper);
+      this.connect(helper, node);
+    }
+    return true;
+  }
+
   trySetScale(n: SimNode, k: number, big: 0 | 1): boolean {
     if (!this.N.includes(n) || !TY[n.t].sc) return false;
     const nextK = Math.round(clamp(k, 1, 60));

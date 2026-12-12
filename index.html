@@ -4,7 +4,6 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Viber 27 · System Design Studio</title>
-    <meta name="description" content="Viber 27: build a system architecture in 3D and survive from the first users to one million requests per second." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -15,7 +14,7 @@
   <body>
     <div id="boot">
       <i></i>
-      <div>Loading Viber 27…</div>
+      <div>Loading the 3D Architecture Studio…</div>
       <div id="bootErr">
         The 3D scene cannot open on this device (WebGL may be unavailable). Update the browser or
         open it on another device.
@@ -24,22 +23,70 @@
 
     <div id="gl"></div>
 
-    <button
-      id="godModeBtn"
-      class="god-mode"
-      type="button"
-      aria-pressed="false"
-      title="Turn the budget off and force the system to fail without losing lives"
-    >GODMODE</button>
+    <!-- CSS + SVG Wire Overlay for Playground-style snap feedback & quick cable controls -->
+    <div id="wireHud" class="wire-hud" aria-hidden="true">
+      <svg id="wireSvg" class="wire-svg">
+        <path id="wireDraftPath" class="wire-draft-path" d="" />
+        <circle id="wireSnapCircle" class="wire-snap-ring" cx="-100" cy="-100" r="14" />
+      </svg>
+      <div id="cablePill" class="cable-pill" role="toolbar" aria-label="Selected connection actions">
+        <button id="cableFlipBtn" type="button" title="Reverse connection direction">⇄ Flip</button>
+        <button id="cableDelBtn" type="button" class="no" title="Disconnect cable">✕ Unplug</button>
+      </div>
+    </div>
 
-    <button
-      id="customizeBtn"
-      class="customize-btn"
-      type="button"
-      aria-expanded="false"
-      aria-controls="customizePanel"
-      title="Customize the developer character"
-    >CHARACTER</button>
+    <div class="top-right-actions">
+      <button
+        id="flowPill"
+        class="flow-pill"
+        type="button"
+        aria-expanded="false"
+        aria-controls="flowPanel"
+        title="Inspect architecture flow checks"
+      >
+        <span id="flowDot" class="flow-dot"></span>
+        <span id="flowText">Flow OK</span>
+      </button>
+      <button
+        id="studyBtn"
+        class="study-btn"
+        type="button"
+        aria-expanded="false"
+        aria-controls="studyModal"
+        title="Open System Design Primer & Nutshell study guide"
+      >📖 Guide</button>
+      <button
+        id="godModeBtn"
+        class="god-mode"
+        type="button"
+        aria-pressed="false"
+        title="Disable budget limits and prevent system failure"
+      >GODMODE</button>
+    </div>
+
+    <div id="flowPanel" class="card flow-panel" role="region" aria-label="Architecture Flow Check">
+      <div class="flow-head">
+        <strong id="flowPanelTitle">Flow check</strong>
+        <button id="flowCloseBtn" type="button" aria-label="Close flow check">×</button>
+      </div>
+      <div id="flowPanelBody" class="flow-body"></div>
+    </div>
+
+    <div class="character-dock">
+      <button
+        id="customizeBtn"
+        class="customize-btn"
+        type="button"
+        aria-expanded="false"
+        aria-controls="customizePanel"
+        title="Customize developer outfit, hair, and accessories"
+      >CHARACTER</button>
+      <div class="angle-pills" role="group" aria-label="Quick camera angle">
+        <button type="button" data-quick-angle="left45" title="45° Left View">45° L</button>
+        <button type="button" data-quick-angle="front" title="Front View">Front</button>
+        <button type="button" data-quick-angle="right45" class="on" title="45° Right View">45° R</button>
+      </div>
+    </div>
 
     <div id="customizePanel" class="customize-panel" role="dialog" aria-label="Character customization">
       <div class="customize-head">
@@ -49,17 +96,18 @@
       <label>
         <span>Outfit</span>
         <select id="outfitSelect">
-          <option value="olive">Olive</option>
-          <option value="navy">Navy</option>
-          <option value="slate">Slate</option>
-          <option value="crimson">Crimson</option>
+          <option value="olive">Olive &lt;/&gt;</option>
+          <option value="navy">Navy &lt;/&gt;</option>
+          <option value="slate">Slate &lt;/&gt;</option>
+          <option value="crimson">Crimson &lt;/&gt;</option>
+          <option value="charcoal">Charcoal &lt;/&gt;</option>
         </select>
       </label>
       <label>
         <span>Hair style</span>
         <select id="hairStyleSelect">
-          <option value="cap">Cap</option>
-          <option value="short">Short</option>
+          <option value="cap">Baseball Cap</option>
+          <option value="short">Short Wavy</option>
           <option value="curly">Curly</option>
           <option value="long">Long</option>
         </select>
@@ -81,10 +129,40 @@
         </select>
       </label>
       <label>
+        <span>Beard</span>
+        <select id="beardSelect">
+          <option value="stubble">Light Stubble</option>
+          <option value="clean">Clean Shaven</option>
+        </select>
+      </label>
+      <label>
+        <span>Glasses</span>
+        <select id="glassesSelect">
+          <option value="none">None</option>
+          <option value="round">Round Frames</option>
+        </select>
+      </label>
+      <label>
         <span>Headset</span>
         <select id="headsetSelect">
-          <option value="on">On</option>
-          <option value="off">Off</option>
+          <option value="on">Studio Headset + Mic</option>
+          <option value="off">No Headset</option>
+        </select>
+      </label>
+      <label>
+        <span>View Angle</span>
+        <select id="angleSelect">
+          <option value="right45">45° Right View</option>
+          <option value="front">Front View</option>
+          <option value="left45">45° Left View</option>
+        </select>
+      </label>
+      <label>
+        <span>State / Pose</span>
+        <select id="poseSelect">
+          <option value="auto">Auto (Live State)</option>
+          <option value="busy">Coding</option>
+          <option value="coffee">Coffee Break</option>
         </select>
       </label>
     </div>
@@ -111,8 +189,8 @@
       <button class="chip" id="cc" type="button" aria-expanded="true" aria-controls="brief-body" title="Collapse or expand the task panel"></button>
       <h2 id="tt"></h2>
       <p id="pp"></p>
+      <ul class="crit" id="crit"></ul>
       <div class="bd" id="brief-body">
-        <ul class="crit" id="crit"></ul>
         <div class="sus-wrap" id="susWrap">
           <small id="susTxt">Stability: 0.0 / 8 sec</small>
           <div class="bar"><i id="susBar"></i></div>
@@ -124,8 +202,8 @@
           <button id="mu" title="Mute or unmute">🔊</button>
         </div>
         <p class="hint">
-          Drag a service from the palette onto a layer. To connect, drag from a node port, or select a
-          node and tap the target. After a link, keep tapping to chain more targets; Esc cancels.
+          Drag from any port (snaps magnetically), tap a port then tap target, Shift+Click a node,
+          or use Quick Links in the inspector. Scroll mouse wheel to zoom.
         </p>
       </div>
     </div>
@@ -134,6 +212,19 @@
     <div class="card insp" id="insp"></div>
     <div class="toast" id="toast"></div>
     <div class="end" id="end"><div class="card" id="endc"></div></div>
+
+    <div id="studyModal" class="study-modal" role="dialog" aria-label="System Design Study Guide">
+      <div class="card study-card">
+        <div class="study-head">
+          <div class="study-tabs" role="tablist">
+            <button id="tabNutshell" type="button" class="on" role="tab" aria-selected="true">Nutshell</button>
+            <button id="tabPrimer" type="button" role="tab" aria-selected="false">Primer Reference</button>
+          </div>
+          <button id="studyCloseBtn" type="button" aria-label="Close study guide">×</button>
+        </div>
+        <div id="studyBody" class="study-body"></div>
+      </div>
+    </div>
 
     <script type="module" src="/src/main.ts"></script>
   </body>
