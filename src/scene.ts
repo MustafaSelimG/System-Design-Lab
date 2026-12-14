@@ -1,17 +1,9 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { createComposer, type ComposerBundle } from './studio-lighting.ts';
-import { mountGltfDeveloper, type MountedDeveloper } from './character-integration.ts';
-import { stateForEvent } from './character-integration.ts';
-import { HAIR_COLORS, OUTFIT_COLORS, SKIN_COLORS, resolveCustomization } from './player-options.ts';
 import { LN, LX, LY, TY, UN } from './constants.ts';
 import { drawNodeCard } from './logos.ts';
-import {
-  createPlayer,
-  type PlayerCustomization,
-  type PlayerMood,
-  type PlayerRig,
-} from './player.ts';
+import { createPlayer, type PlayerMood, type PlayerRig } from './player.ts';
 import { clamp, type Game } from './sim.ts';
 import type { NodeTypeId, SimEdge, SimNode } from './types.ts';
 import {
@@ -75,7 +67,6 @@ export class StudioScene {
   private readonly composerBundle: ComposerBundle | null = null;
 
   private readonly player: PlayerRig;
-  private gltfMounted: MountedDeveloper | null = null;
   private lastRenderMs = 0;
   private readonly layers: LayerVisual[] = [];
   private readonly nodeMap = new Map<SimNode, NodeVisual>();
@@ -313,16 +304,6 @@ export class StudioScene {
     this.scene.add(this.sparkMesh);
 
     this.player = createPlayer(this.scene, this.isMobile);
-
-    if (typeof __HAS_GLB_CHARACTER__ !== 'undefined' && __HAS_GLB_CHARACTER__) {
-      void mountGltfDeveloper(this.scene, this.renderer, {
-        position: new THREE.Vector3(0, -2.18, 4.04),
-        trackPointer: false,
-        lockHipsXZ: true,
-      }).then(mounted => {
-        if (mounted) this.gltfMounted = mounted;
-      });
-    }
   }
 
   private createGlowTexture(): THREE.CanvasTexture {
@@ -362,22 +343,6 @@ export class StudioScene {
 
   resetZoom(): void {
     this.targetZoomScale = 1;
-  }
-
-  setPlayerCustomization(options: Partial<PlayerCustomization>): void {
-    this.player.setCustomization(options);
-    if (this.gltfMounted) {
-      const c = resolveCustomization(options);
-      this.gltfMounted.dev.setAppearance({
-        outfitColor: `#${OUTFIT_COLORS[c.outfit].toString(16).padStart(6, '0')}`,
-        skinTone: `#${SKIN_COLORS[c.skinTone].toString(16).padStart(6, '0')}`,
-        hairColor: `#${HAIR_COLORS[c.hairColor].toString(16).padStart(6, '0')}`,
-        hairStyle: c.hairStyle,
-        beard: c.beard === 'stubble',
-        glasses: c.glasses === 'round',
-        headset: c.headset === 'on',
-      });
-    }
   }
 
   setPointerParallax(clientX: number, clientY: number): void {
@@ -681,30 +646,13 @@ export class StudioScene {
     this.syncParticles(vfx);
     this.syncRings(vfx);
 
-    const look = { x: this.pointerNormX * 2, y: -this.pointerNormY * 2 };
-    this.player.update(now / 1000, mood, look, {
+    this.player.update(now / 1000, mood, {
       rps: game.RR,
       succ: game.succ,
       latMs: game.lat * 1.8,
       nodes: game.N.length,
       edges: game.E.length,
     });
-
-    if (this.gltfMounted) {
-      const ev =
-        mood === 'coffee'
-          ? 'coffee-break'
-          : mood === 'down'
-            ? 'incident'
-            : mood === 'win'
-              ? 'deploy-success'
-              : mood === 'busy'
-                ? 'coding'
-                : 'idle';
-      this.gltfMounted.dev.setState(stateForEvent(ev));
-      this.gltfMounted.dev.setLookTarget(look.x, look.y);
-      this.gltfMounted.dev.update(dt);
-    }
 
     this.zoomScale += (this.targetZoomScale - this.zoomScale) * 0.14;
     const desiredZ = Math.max(5.7, this.baseCameraZ * this.zoomScale);
