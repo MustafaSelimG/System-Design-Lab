@@ -4,9 +4,8 @@ An interactive 3D system design game built with Vite, TypeScript, and Three.js. 
 
 ## Features
 
-- Third-person 3D studio with a procedural engineer, animated workload, and responsive camera.
-- Developer character with cap, olive tee, headphones, desk, monitor, laptop, lamp, keyboard, mug, and typing animation.
-- Right-middle character panel for outfit, hair style, hair color, skin tone, and headset.
+- 3D studio without a character: desk, monitor, laptop, lamp, keyboard, mug, and responsive camera.
+- Live workstation screens show the traffic, success ratio, and p95 latency of the running stage.
 - Six architecture layers and eleven core components.
 - Eight-stage 0 to 1M RPS campaign plus 28 playable scenarios.
 - Progressive hints that name the constraint, the trade-off, and the direction, never the component that solves it.
@@ -50,8 +49,7 @@ src/
   input.ts             # Pointer, drag, connection and palette input
   ui.ts                # HUD, hints, scenario picker, inspector and modals
   scene.ts             # Three.js scene and architecture board
-  player.ts            # Procedural engineer and workstation
-  player-options.ts    # Character customization options
+  player.ts            # Studio workstation (desk, screens, lamp, mug)
   logos.ts             # Component card rendering
   vfx.ts               # Traffic particles and effects
   audio.ts             # Web Audio effects
@@ -61,7 +59,6 @@ tests/
   sim.test.ts          # Campaign simulation, budget and progression
   scenarios.test.ts    # Pool, hint and criteria validation
   playground.test.ts   # Component knowledge, connection and flow checks
-  player-options.test.ts # Character options
 ```
 
 ## Run
