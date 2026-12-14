@@ -25,8 +25,9 @@
       (sunucu → istemci ters yön, yönlendirme → kuyruk, edge → kuyruk).
 - [x] Sahne referans görsele yaklaştırıldı: kulaklık, dizüstü bilgisayar,
       masa altı mavi ışık, arkada cam panel duvarı.
-- [x] Karakter paneli sağ ortada; kıyafet, saç modeli, saç rengi, ten rengi ve
-      kulaklık aç/kapa seçenekleri eklendi.
+- [x] Karakter sahneden tamamen kaldırıldı: model, animasyon, GLB hattı ve
+      karakter özelleştirme paneli silindi. Sahne yalnızca masa, monitör,
+      dizüstü, lamba ve kupadan oluşuyor.
 - [x] Senaryo havuzu 13 → 26'ya çıkarıldı. Her senaryo iki repodan birine
       kaynak gösteriyor.
 - [x] Her senaryoya ölçülebilir geçme kriterleri eklendi (başarı oranı, bütçe,
@@ -37,7 +38,7 @@
       eklendi; denetçi panelinde görünüyor.
 - [x] Tüm senaryolar için bütçe içinde kazanılabilirlik kontrolü yapıldı
       (geçici tanı testi ile; sonra silindi).
-- [x] 32 test, tip kontrolü ve üretim derlemesi geçiyor.
+- [x] 33 test, tip kontrolü ve üretim derlemesi geçiyor.
 
 ## İçerik: System Design Primer haritası
 
@@ -117,10 +118,6 @@ Sonraki playground işleri:
 - [ ] GitHub Pages dağıtım iş akışı ekle.
 - [ ] Performans profili ve bellek temizliği testleri ekle.
 
-## Avatar araştırması
+## Avatar durumu
 
-- [Quaternius Asset License](https://quaternius.com/license.html) oyunlara ve uygulamalara ticari
-  kullanım izni veriyor; tek başına varlık olarak yeniden dağıtımı yasaklıyor. Bu projeye uygun,
-  oturur pozda ve kulaklıklı bir profil doğrulanamadığı için harici model eklenmedi.
-- Sahnedeki avatar Three.js ile üretilmeye devam ediyor; bu sayede oyun çevrimdışı çalışabiliyor ve
-  uzak model yükleme hatasına bağımlı olmuyor.
+- Oyun artık karaktersiz çalışıyor; harici avatar modeli ve karakter hattı repoda yok.
