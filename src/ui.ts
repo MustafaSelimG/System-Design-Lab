@@ -1,5 +1,13 @@
 import { audio } from './audio.ts';
-import { LY, TY } from './constants.ts';
+import type { ObservatoryScene, StageViewMode } from './observatory.ts';
+import {
+  applyCaseStep,
+  applyFullCaseSolution,
+  evaluateCriteria,
+  getCaseBlueprint,
+  isStepApplied,
+} from './case-solutions.ts';
+import { LY, ST, TY } from './constants.ts';
 import { flowHealthTone } from './flow-check.ts';
 import { KNOWLEDGE_GUIDE } from './knowledge.ts';
 import { renderNodeSvg } from './logos.ts';
@@ -14,6 +22,19 @@ function el<T extends Element>(id: string): T {
   return node as unknown as T;
 }
 
+type CaseFilter = 'all' | 'campaign' | 'foundation' | 'template' | 'primer' | 'atlas';
+
+const SOLVED_KEY = 'viber27.solvedCases.v1';
+const THEME_KEY = 'viber27.theme.v1';
+
+const PALETTE_GROUPS: Array<{ title: string; types: Array<Exclude<NodeTypeId, 'client'>> }> = [
+  { title: 'Edge & Guard', types: ['cdn', 'rl'] },
+  { title: 'Routing & Resilience', types: ['lb', 'ch', 'cb'] },
+  { title: 'Compute', types: ['api'] },
+  { title: 'Cache & Async', types: ['redis', 'kafka'] },
+  { title: 'Data', types: ['db', 'rep'] },
+];
+
 export interface UIActions {
   onScenarioChanged: () => void;
   onNodeAction: (node: SimNode, action: string) => void;
@@ -23,6 +44,7 @@ export interface UIActions {
   onFlipEdge?: (edge: SimEdge) => void;
   onDeleteEdge?: (edge: SimEdge) => void;
   onFocusNode?: (nodeId: number) => void;
+  onSpeedChanged?: (speed: 1 | 2) => void;
 }
 
 export class GameUI {
@@ -33,21 +55,60 @@ export class GameUI {
   private readonly bbEl = el<HTMLElement>('bb');
   private readonly hpEl = el<HTMLElement>('hp');
   private readonly godModeBtnEl = el<HTMLButtonElement>('godModeBtn');
-  private readonly scenarioSelectEl = el<HTMLSelectElement>('scenarioSelect');
-  private readonly briefEl = el<HTMLElement>('brief');
-  private readonly critEl = document.getElementById('crit');
-  private readonly ccEl = el<HTMLButtonElement>('cc');
+  private readonly ccEl = el<HTMLElement>('cc');
   private readonly ttEl = el<HTMLElement>('tt');
   private readonly ppEl = el<HTMLElement>('pp');
+  private readonly critEl = el<HTMLElement>('crit');
+  private readonly criteriaCountEl = el<HTMLElement>('criteriaCount');
+  private readonly trafficMixEl = el<HTMLElement>('trafficMix');
   private readonly susWrapEl = el<HTMLElement>('susWrap');
   private readonly susBarEl = el<HTMLElement>('susBar');
   private readonly susTxtEl = el<HTMLElement>('susTxt');
   private readonly hbBtn = el<HTMLButtonElement>('hb');
   private readonly goBtn = el<HTMLButtonElement>('go');
+  private readonly goIconEl = el<HTMLElement>('goIcon');
+  private readonly goLabelEl = el<HTMLElement>('goLabel');
   private readonly rstBtn = el<HTMLButtonElement>('rst');
+  private readonly speedBtn = el<HTMLButtonElement>('speedBtn');
+  private readonly tidyBtn = el<HTMLButtonElement>('tidyBtn');
+  private readonly viewIsoBtn = el<HTMLButtonElement>('viewIsoBtn');
+  private readonly viewFlatBtn = el<HTMLButtonElement>('viewFlatBtn');
+  private readonly themeBtn = el<HTMLButtonElement>('themeBtn');
   private readonly muBtn = el<HTMLButtonElement>('mu');
+
   private readonly palEl = el<HTMLElement>('pal');
   private readonly inspEl = el<HTMLElement>('insp');
+  private readonly casePaneEl = el<HTMLElement>('casePane');
+  private readonly tabCaseBtn = el<HTMLButtonElement>('tabCaseBtn');
+  private readonly tabInspBtn = el<HTMLButtonElement>('tabInspBtn');
+  private readonly patternNameEl = el<HTMLElement>('patternName');
+  private readonly solutionSummaryEl = el<HTMLElement>('solutionSummary');
+  private readonly solutionStepsEl = el<HTMLElement>('solutionSteps');
+  private readonly applySolutionBtn = el<HTMLButtonElement>('applySolutionBtn');
+  private readonly hintCardEl = el<HTMLElement>('hintCard');
+
+  private readonly caseBadgeEl = el<HTMLElement>('caseBadge');
+  private readonly caseTitleBtnEl = el<HTMLElement>('caseTitleBtn');
+  private readonly casePickerBtn = el<HTMLButtonElement>('casePickerBtn');
+  private readonly prevCaseBtn = el<HTMLButtonElement>('prevCaseBtn');
+  private readonly nextCaseBtn = el<HTMLButtonElement>('nextCaseBtn');
+  private readonly caseModalEl = el<HTMLElement>('caseModal');
+  private readonly caseModalCloseBtn = el<HTMLButtonElement>('caseModalCloseBtn');
+  private readonly caseFiltersEl = el<HTMLElement>('caseFilters');
+  private readonly caseGridEl = el<HTMLElement>('caseGrid');
+
+  private readonly zoomInBtn = el<HTMLButtonElement>('zoomInBtn');
+  private readonly zoomOutBtn = el<HTMLButtonElement>('zoomOutBtn');
+  private readonly zoomFitBtn = el<HTMLButtonElement>('zoomFitBtn');
+  private readonly zoomPctEl = el<HTMLElement>('zoomPct');
+
+  private readonly sparkRpsValEl = el<HTMLElement>('sparkRpsVal');
+  private readonly sparkLatValEl = el<HTMLElement>('sparkLatVal');
+  private readonly sparkRpsLineEl = el<SVGPathElement>('sparkRpsLine');
+  private readonly sparkRpsAreaEl = el<SVGPathElement>('sparkRpsArea');
+  private readonly sparkLatLineEl = el<SVGPathElement>('sparkLatLine');
+  private readonly sparkLatAreaEl = el<SVGPathElement>('sparkLatArea');
+
   private readonly toastEl = el<HTMLElement>('toast');
   private readonly endEl = el<HTMLElement>('end');
   private readonly endCardEl = el<HTMLElement>('endc');
@@ -68,9 +129,8 @@ export class GameUI {
   private readonly studyCloseBtnEl = el<HTMLButtonElement>('studyCloseBtn');
   private readonly studyBodyEl = el<HTMLElement>('studyBody');
 
-  private readonly wireDraftPathEl = el<SVGPathElement>('wireDraftPath');
-  private readonly wireSnapCircleEl = el<SVGCircleElement>('wireSnapCircle');
   private readonly cablePillEl = el<HTMLElement>('cablePill');
+  private readonly cableLabelEl = el<HTMLElement>('cableLabel');
   private readonly cableFlipBtnEl = el<HTMLButtonElement>('cableFlipBtn');
   private readonly cableDelBtnEl = el<HTMLButtonElement>('cableDelBtn');
 
@@ -78,47 +138,79 @@ export class GameUI {
   private selectedEdge: SimEdge | null = null;
   private toastTimer = 0;
   private hintIndex = 0;
-  private briefCollapsed = false;
-  private briefHoverDismissed = false;
-  private briefPointerOver = false;
-  private briefFocused = false;
-  private paletteCollapsed = false;
-  private paletteHoverDismissed = false;
-  private palettePointerOver = false;
-  private paletteFocused = false;
   private flowSig = '';
+  private critSig = '';
+  private stepsSig = '';
+  private activeRightTab: 'case' | 'inspector' = 'case';
   private studyTab: 'nutshell' | 'primer' | 'lld' = 'nutshell';
+  private caseFilter: CaseFilter = 'all';
+  private simSpeed: 1 | 2 = 1;
+  private rpsHistory: number[] = [];
+  private latHistory: number[] = [];
+  private lastSparkMs = 0;
+  private solvedCases: Set<string>;
 
   constructor(
     private readonly game: Game,
+    private readonly canvas: ObservatoryScene,
     private readonly actions: UIActions
   ) {
-    this.ccEl.addEventListener('click', () => {
-      this.briefCollapsed = !this.briefCollapsed;
-      this.briefHoverDismissed = this.briefCollapsed;
-      this.updateBriefDisclosure();
-    });
-    this.briefEl.addEventListener('pointerenter', () => {
-      this.briefPointerOver = true;
-      this.briefHoverDismissed = false;
-      this.updateBriefDisclosure();
-    });
-    this.briefEl.addEventListener('pointerleave', () => {
-      this.briefPointerOver = false;
-      if (!this.briefFocused) this.briefHoverDismissed = false;
-      this.updateBriefDisclosure();
-    });
-    this.briefEl.addEventListener('focusin', () => {
-      this.briefFocused = true;
-      this.briefHoverDismissed = false;
-      this.updateBriefDisclosure();
-    });
-    this.briefEl.addEventListener('focusout', () => {
-      window.setTimeout(() => {
-        this.briefFocused = this.briefEl.contains(document.activeElement);
-        if (!this.briefFocused && !this.briefPointerOver) this.briefHoverDismissed = false;
-        this.updateBriefDisclosure();
-      }, 0);
+    this.solvedCases = this.loadSolvedCases();
+    this.initTheme();
+    this.bindEvents();
+    this.renderStudyGuide();
+  }
+
+  private loadSolvedCases(): Set<string> {
+    try {
+      const raw = localStorage.getItem(SOLVED_KEY);
+      if (raw) return new Set(JSON.parse(raw) as string[]);
+    } catch {
+      // Ignore storage failures
+    }
+    return new Set();
+  }
+
+  private saveSolvedCase(key: string): void {
+    this.solvedCases.add(key);
+    try {
+      localStorage.setItem(SOLVED_KEY, JSON.stringify([...this.solvedCases]));
+    } catch {
+      // Ignore storage failures
+    }
+  }
+
+  markCurrentCaseSolved(): void {
+    const key = this.game.scenarioId ?? `campaign-${this.game.si}`;
+    this.saveSolvedCase(key);
+  }
+
+  private initTheme(): void {
+    let theme: 'light' | 'dark' = 'dark';
+    try {
+      const saved = localStorage.getItem(THEME_KEY);
+      if (saved === 'dark' || saved === 'light') theme = saved;
+    } catch {
+      // Default to dark observatory theme
+    }
+    this.setTheme(theme);
+  }
+
+  private setTheme(theme: 'light' | 'dark'): void {
+    document.documentElement.dataset.theme = theme;
+    this.themeBtn.textContent = theme === 'light' ? '🌙' : '☀';
+    this.themeBtn.title = theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme';
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  private bindEvents(): void {
+    this.themeBtn.addEventListener('click', () => {
+      const current = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+      this.setTheme(current === 'light' ? 'dark' : 'light');
     });
 
     this.muBtn.addEventListener('click', () => {
@@ -134,26 +226,40 @@ export class GameUI {
       this.syncHud();
       this.toast(
         enabled
-          ? 'GODMODE on: budget is off and success is forced to 0%. No lives are lost.'
-          : 'GODMODE off: budget enforcement and normal scoring are back.'
+          ? 'GODMODE on: budget limits disabled and success forced to 0% for inspection.'
+          : 'GODMODE off: normal budget and scoring restored.'
       );
     });
 
-    this.goBtn.addEventListener('click', () => {
-      if (!this.game.godMode) {
-        const flowError = this.game.checkFlow().find(issue => issue.level === 'error');
-        if (flowError) {
-          this.openFlowPanel(true);
-          this.toast(`⚠️ <b>${flowError.title}</b> ${flowError.fix}`);
-          return;
-        }
-      }
-      if (!this.game.startTraffic()) {
-        this.toast('Traffic cannot start because the budget limit was exceeded.');
-      }
-      this.syncStage();
-      this.syncFlow(true);
+    this.goBtn.addEventListener('click', () => this.toggleTraffic());
+
+    this.speedBtn.addEventListener('click', () => {
+      this.simSpeed = this.simSpeed === 1 ? 2 : 1;
+      this.speedBtn.textContent = `${this.simSpeed}×`;
+      this.speedBtn.classList.toggle('on', this.simSpeed === 2);
+      this.actions.onSpeedChanged?.(this.simSpeed);
     });
+
+    this.tidyBtn.addEventListener('click', () => {
+      this.game.tidyLayout();
+      this.canvas.fitToViewport(this.game);
+      audio.play('pop');
+      this.toast('✦ Architecture aligned cleanly by tier.');
+    });
+
+    const setView = (mode: StageViewMode): void => {
+      this.canvas.setViewMode(mode);
+      this.viewIsoBtn.classList.toggle('on', mode === 'depth');
+      this.viewFlatBtn.classList.toggle('on', mode === 'front');
+    };
+    this.viewIsoBtn.addEventListener('click', () => setView('depth'));
+    this.viewFlatBtn.addEventListener('click', () => setView('front'));
+
+    this.zoomInBtn.addEventListener('click', () => this.canvas.zoomByCenter(1.18));
+    this.zoomOutBtn.addEventListener('click', () => this.canvas.zoomByCenter(1 / 1.18));
+    this.zoomFitBtn.addEventListener('click', () => this.canvas.fitToViewport(this.game));
+
+    this.rstBtn.addEventListener('click', () => this.resetBoard());
 
     this.hbBtn.addEventListener('click', () => {
       const hints = this.game.S.hints ?? [];
@@ -161,7 +267,8 @@ export class GameUI {
         this.toast('Compare target RPS, read/write ratio, and bottleneck measurements first.');
         return;
       }
-      const hint = hints[Math.min(this.hintIndex, hints.length - 1)];
+      const idx = Math.min(this.hintIndex, hints.length - 1);
+      const hint = hints[idx];
       const label =
         hint.level === 'constraint'
           ? 'Constraint'
@@ -169,32 +276,89 @@ export class GameUI {
             ? 'Trade-off'
             : 'Direction';
       this.hintIndex = Math.min(this.hintIndex + 1, hints.length);
-      this.toast(`💡 <b>${label} ${Math.min(this.hintIndex, hints.length)}/${hints.length}</b> ${hint.text}`);
+      this.hintCardEl.hidden = false;
+      this.hintCardEl.innerHTML = `<strong>💡 ${label} (${Math.min(this.hintIndex, hints.length)}/${hints.length})</strong><p>${hint.text}</p>`;
+      this.hbBtn.textContent = `💡 Hint (${this.hintIndex}/${hints.length})`;
     });
 
-    this.scenarioSelectEl.addEventListener('change', () => {
-      this.selectScenario(this.scenarioSelectEl.value);
+    this.tabCaseBtn.addEventListener('click', () => this.setRightTab('case'));
+    this.tabInspBtn.addEventListener('click', () => this.setRightTab('inspector'));
+
+    this.applySolutionBtn.addEventListener('click', () => {
+      if (applyFullCaseSolution(this.game)) {
+        this.selected = null;
+        this.selectedEdge = null;
+        this.canvas.fitToViewport(this.game);
+        this.actions.onBoardChanged();
+        this.syncStage();
+        this.syncFlow(true);
+        audio.play('unlock');
+        this.toast('✨ Applied case solution blueprint onto the system. Press Start Traffic to verify!');
+      } else {
+        this.toast('Could not apply full solution under current constraints.');
+      }
     });
 
-    this.rstBtn.addEventListener('click', () => {
-      this.game.stopTraffic();
-      this.game.initBoard();
-      this.selected = null;
-      this.selectedEdge = null;
-      this.syncInspector(null);
-      this.syncStage();
-      this.syncFlow(true);
-      this.actions.onBoardChanged();
-      this.toast('↺ Scene reset to its starting nodes.');
+    this.solutionStepsEl.addEventListener('click', e => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-step-idx]');
+      if (!btn) return;
+      const idx = Number(btn.dataset.stepIdx);
+      const bp = getCaseBlueprint(this.game);
+      const step = bp.steps[idx];
+      if (!step) return;
+      if (applyCaseStep(this.game, step)) {
+        this.canvas.fitToViewport(this.game);
+        this.syncStage();
+        this.syncFlow(true);
+        audio.play('link');
+        this.toast(`Applied: <b>${step.label}</b>`);
+      } else {
+        this.toast('Cannot apply this step within the current budget.');
+      }
     });
 
+    // Case picker & prev/next
+    this.casePickerBtn.addEventListener('click', () => this.openCaseModal(true));
+    this.caseModalCloseBtn.addEventListener('click', () => this.openCaseModal(false));
+    this.caseModalEl.addEventListener('click', e => {
+      if (e.target === this.caseModalEl) this.openCaseModal(false);
+    });
+    this.caseFiltersEl.addEventListener('click', e => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-filter]');
+      if (!btn) return;
+      this.caseFilter = btn.dataset.filter as typeof this.caseFilter;
+      this.renderCaseModal();
+    });
+    this.caseGridEl.addEventListener('click', e => {
+      const card = (e.target as HTMLElement).closest<HTMLElement>('[data-case-select]');
+      if (!card) return;
+      const val = card.dataset.caseSelect!;
+      if (val.startsWith('campaign:')) {
+        const idx = Number(val.split(':')[1]);
+        this.loadCampaignStage(idx);
+      } else {
+        this.selectScenario(val);
+      }
+      this.openCaseModal(false);
+    });
+
+    this.prevCaseBtn.addEventListener('click', () => this.stepCase(-1));
+    this.nextCaseBtn.addEventListener('click', () => this.stepCase(1));
+
+    // Inspector actions
     this.inspEl.addEventListener('click', e => {
       const target = e.target as HTMLElement;
+      if (target.closest('[data-back-case]')) {
+        this.setRightTab('case');
+        return;
+      }
+
       const fixBtn = target.closest<HTMLElement>('[data-fix]');
       if (fixBtn && this.selected) {
         const action = fixBtn.dataset.fix as NonNullable<FixSuggestion['action']>;
         this.actions.onQuickFix?.(this.selected, action);
         this.syncInspector(this.selected);
+        this.syncCaseSolutionPanel(true);
         this.syncFlow(true);
         return;
       }
@@ -205,6 +369,7 @@ export class GameUI {
         const dest = this.game.N.find(n => n.id === targetId);
         if (dest) this.actions.onQuickLink?.(this.selected, dest);
         this.syncInspector(this.selected);
+        this.syncCaseSolutionPanel(true);
         this.syncFlow(true);
         return;
       }
@@ -217,12 +382,13 @@ export class GameUI {
         this.selected = null;
       }
       this.syncInspector(this.selected);
+      this.syncCaseSolutionPanel(true);
       this.syncFlow(true);
     });
 
+    // Flow panel
     this.flowPillEl.addEventListener('click', () => {
-      const next = !this.flowPanelEl.classList.contains('on');
-      this.openFlowPanel(next);
+      this.openFlowPanel(!this.flowPanelEl.classList.contains('on'));
     });
     this.flowCloseBtnEl.addEventListener('click', () => this.openFlowPanel(false));
     this.flowPanelBodyEl.addEventListener('click', e => {
@@ -243,9 +409,9 @@ export class GameUI {
       }
     });
 
+    // Study guide modal
     this.studyBtnEl.addEventListener('click', () => {
-      const open = !this.studyModalEl.classList.contains('on');
-      this.setStudyOpen(open);
+      this.setStudyOpen(!this.studyModalEl.classList.contains('on'));
     });
     this.studyCloseBtnEl.addEventListener('click', () => this.setStudyOpen(false));
     this.studyModalEl.addEventListener('click', e => {
@@ -272,6 +438,7 @@ export class GameUI {
       this.setStudyOpen(false);
     });
 
+    // Selected edge pill
     this.cableFlipBtnEl.addEventListener('click', () => {
       if (!this.selectedEdge) return;
       this.actions.onFlipEdge?.(this.selectedEdge);
@@ -282,62 +449,179 @@ export class GameUI {
       this.actions.onDeleteEdge?.(this.selectedEdge);
       this.selectedEdge = null;
       this.cablePillEl.classList.remove('on');
+      this.syncCaseSolutionPanel(true);
       this.syncFlow(true);
-    });
-
-    this.palEl.addEventListener('click', e => {
-      const toggle = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-pal-toggle]');
-      if (!toggle) return;
-      this.paletteCollapsed = !this.paletteCollapsed;
-      this.paletteHoverDismissed = this.paletteCollapsed;
-      this.updatePaletteDisclosure();
-    });
-    this.palEl.addEventListener('pointerenter', () => {
-      this.palettePointerOver = true;
-      this.paletteHoverDismissed = false;
-      this.updatePaletteDisclosure();
-    });
-    this.palEl.addEventListener('pointerleave', () => {
-      this.palettePointerOver = false;
-      if (!this.paletteFocused) this.paletteHoverDismissed = false;
-      this.updatePaletteDisclosure();
-    });
-    this.palEl.addEventListener('focusin', () => {
-      this.paletteFocused = true;
-      this.paletteHoverDismissed = false;
-      this.updatePaletteDisclosure();
-    });
-    this.palEl.addEventListener('focusout', () => {
-      window.setTimeout(() => {
-        this.paletteFocused = this.palEl.contains(document.activeElement);
-        if (!this.paletteFocused && !this.palettePointerOver) this.paletteHoverDismissed = false;
-        this.updatePaletteDisclosure();
-      }, 0);
     });
 
     window.addEventListener('keydown', e => {
       if (e.key === 'Escape') {
+        if (this.caseModalEl.classList.contains('on')) this.openCaseModal(false);
         if (this.studyModalEl.classList.contains('on')) this.setStudyOpen(false);
         if (this.flowPanelEl.classList.contains('on')) this.openFlowPanel(false);
       }
     });
+  }
 
-    this.renderStudyGuide();
-    this.layout();
-    window.addEventListener('resize', () => this.layout());
-    window.addEventListener('orientationchange', () => window.setTimeout(() => this.layout(), 250));
+  toggleTraffic(): void {
+    if (this.game.run) {
+      this.game.stopTraffic();
+      this.syncStage();
+      this.toast('⏸ Traffic paused.');
+      return;
+    }
+
+    if (!this.game.godMode) {
+      const hasClientEdge = this.game.E.some(
+        e => e.a.t === 'client' || e.b.t === 'client'
+      );
+      if (!hasClientEdge) {
+        this.openFlowPanel(true);
+        this.toast('⚠️ Connect <b>Users</b> to a service before starting traffic.');
+        return;
+      }
+    }
+
+    if (!this.game.startTraffic()) {
+      this.toast('Cannot start traffic: current topology exceeds the stage budget.');
+      return;
+    }
+    this.rpsHistory = [];
+    this.latHistory = [];
+    this.syncStage();
+    this.syncFlow(true);
+  }
+
+  resetBoard(): void {
+    this.game.stopTraffic();
+    this.game.initBoard();
+    this.selected = null;
+    this.selectedEdge = null;
+    this.rpsHistory = [];
+    this.latHistory = [];
+    this.syncInspector(null);
+    this.syncStage();
+    this.syncFlow(true);
+    this.canvas.fitToViewport(this.game);
+    this.actions.onBoardChanged();
+    this.toast('↺ Board reset to starting state.');
+  }
+
+  private setRightTab(tab: 'case' | 'inspector'): void {
+    this.activeRightTab = tab;
+    this.tabCaseBtn.classList.toggle('on', tab === 'case');
+    this.tabInspBtn.classList.toggle('on', tab === 'inspector');
+    this.casePaneEl.hidden = tab !== 'case';
+    this.inspEl.hidden = tab !== 'inspector';
+    if (tab === 'inspector' && !this.selected) {
+      this.renderEmptyInspector();
+    }
+  }
+
+  private stepCase(delta: -1 | 1): void {
+    const ordered: Array<{ kind: 'campaign'; idx: number } | { kind: 'scenario'; id: string }> = [
+      ...ST.map((_, idx) => ({ kind: 'campaign' as const, idx })),
+      ...SCENARIO_POOL.map(sc => ({ kind: 'scenario' as const, id: sc.id })),
+    ];
+    const currentIdx = this.game.scenarioId
+      ? ordered.findIndex(item => item.kind === 'scenario' && item.id === this.game.scenarioId)
+      : ordered.findIndex(item => item.kind === 'campaign' && item.idx === this.game.si);
+    const nextIdx = (currentIdx + delta + ordered.length) % ordered.length;
+    const next = ordered[nextIdx];
+    if (next.kind === 'campaign') this.loadCampaignStage(next.idx);
+    else this.selectScenario(next.id);
+  }
+
+  private loadCampaignStage(stageIndex: number): void {
+    this.game.loadV1();
+    this.game.si = clamp(stageIndex, 0, ST.length - 1);
+    this.game.S = ST[this.game.si];
+    this.afterCaseSwitch();
   }
 
   private selectScenario(id: string): void {
-    if (id === 'v1') this.game.loadV1();
-    else this.game.loadScenario(id);
+    this.game.loadScenario(id);
+    this.afterCaseSwitch();
+  }
+
+  private afterCaseSwitch(): void {
     this.hintIndex = 0;
+    this.hintCardEl.hidden = true;
     this.selected = null;
     this.selectedEdge = null;
-    this.syncInspector(null);
+    this.rpsHistory = [];
+    this.latHistory = [];
+    this.setRightTab('case');
     this.actions.onScenarioChanged();
     this.syncStage();
     this.syncFlow(true);
+    this.canvas.fitToViewport(this.game);
+  }
+
+  private openCaseModal(open: boolean): void {
+    this.caseModalEl.classList.toggle('on', open);
+    if (open) this.renderCaseModal();
+  }
+
+  private renderCaseModal(): void {
+    const filters: Array<{ id: CaseFilter; label: string }> = [
+      { id: 'all', label: 'All (36)' },
+      { id: 'campaign', label: 'Campaign (8)' },
+      { id: 'foundation', label: 'Foundations' },
+      { id: 'template', label: 'Templates' },
+      { id: 'primer', label: 'Primer' },
+      { id: 'atlas', label: 'Atlas' },
+    ];
+    this.caseFiltersEl.innerHTML = filters
+      .map(
+        f =>
+          `<button type="button" data-filter="${f.id}" class="${this.caseFilter === f.id ? 'on' : ''}">${f.label}</button>`
+      )
+      .join('');
+
+    const cards: string[] = [];
+    if (this.caseFilter === 'all' || this.caseFilter === 'campaign') {
+      ST.forEach((st, idx) => {
+        const active = !this.game.scenarioId && this.game.si === idx;
+        const solved = this.solvedCases.has(`campaign-${idx}`);
+        cards.push(`
+          <button type="button" class="case-card ${active ? 'active' : ''}" data-case-select="campaign:${idx}">
+            <div class="case-card-top">
+              <span class="case-tag campaign">Stage ${idx + 1}/8</span>
+              ${solved ? '<span class="case-solved">✓ Solved</span>' : ''}
+            </div>
+            <strong>${st.c} · ${st.t}</strong>
+            <p>${st.p}</p>
+            <div class="case-card-meta mono-num">
+              <span>${st.r.toLocaleString('en-US')} RPS</span>
+              <span>Budget ${st.B.toLocaleString('en-US')}</span>
+            </div>
+          </button>
+        `);
+      });
+    }
+
+    for (const sc of SCENARIO_POOL) {
+      const sec = sc.section ?? 'primer';
+      if (this.caseFilter !== 'all' && this.caseFilter !== sec) continue;
+      const active = this.game.scenarioId === sc.id;
+      const solved = this.solvedCases.has(sc.id);
+      cards.push(`
+        <button type="button" class="case-card ${active ? 'active' : ''}" data-case-select="${sc.id}">
+          <div class="case-card-top">
+            <span class="case-tag ${sec}">${sc.category}</span>
+            ${solved ? '<span class="case-solved">✓ Solved</span>' : `<span class="case-diff">${'●'.repeat(sc.difficulty)}${'○'.repeat(3 - sc.difficulty)}</span>`}
+          </div>
+          <strong>${sc.title}</strong>
+          <p>${sc.summary}</p>
+          <div class="case-card-meta mono-num">
+            <span>${sc.stage.r.toLocaleString('en-US')} RPS</span>
+            <span>Budget ${sc.stage.B.toLocaleString('en-US')}</span>
+          </div>
+        </button>
+      `);
+    }
+
+    this.caseGridEl.innerHTML = cards.join('');
   }
 
   private syncGodModeUi(): void {
@@ -376,11 +660,7 @@ export class GameUI {
         <h3>${n.title}</h3>
         <p class="study-lede">${n.lede}</p>
         <div class="study-grid">
-          ${n.checklist
-            .map(
-              item => `<div class="study-box"><strong>${item.title}</strong><p>${item.text}</p></div>`
-            )
-            .join('')}
+          ${n.checklist.map(item => `<div class="study-box"><strong>${item.title}</strong><p>${item.text}</p></div>`).join('')}
         </div>
         <h4>Traffic Signals → Architecture Pattern</h4>
         <div class="study-signals">
@@ -388,16 +668,14 @@ export class GameUI {
             .map(
               sig => `<div class="study-signal">
                 <div><b>${sig.signal}</b><span>→ ${sig.answer}</span></div>
-                <button type="button" data-study-scenario="${sig.scenarioId}">Try</button>
+                <button type="button" data-study-scenario="${sig.scenarioId}">Try Case</button>
               </div>`
             )
             .join('')}
         </div>
         <h4>Core Trade-offs</h4>
         <div class="study-grid">
-          ${n.tradeoffs
-            .map(t => `<div class="study-box"><strong>${t.title}</strong><p>${t.text}</p></div>`)
-            .join('')}
+          ${n.tradeoffs.map(t => `<div class="study-box"><strong>${t.title}</strong><p>${t.text}</p></div>`).join('')}
         </div>
       `;
     } else if (tab === 'primer') {
@@ -418,17 +696,13 @@ export class GameUI {
         <h4>Latency Numbers Every Engineer Should Know</h4>
         <table class="study-table">
           <tbody>
-            ${p.latencyNumbers
-              .map(row => `<tr><td>${row.op}</td><td><b>${row.time}</b></td><td>${row.note}</td></tr>`)
-              .join('')}
+            ${p.latencyNumbers.map(row => `<tr><td>${row.op}</td><td><b>${row.time}</b></td><td>${row.note}</td></tr>`).join('')}
           </tbody>
         </table>
         <h4>Availability Tiers</h4>
         <table class="study-table">
           <tbody>
-            ${p.availabilityNines
-              .map(row => `<tr><td><b>${row.tier}</b></td><td>${row.year}</td><td>${row.day}</td></tr>`)
-              .join('')}
+            ${p.availabilityNines.map(row => `<tr><td><b>${row.tier}</b></td><td>${row.year}</td><td>${row.day}</td></tr>`).join('')}
           </tbody>
         </table>
       `;
@@ -448,13 +722,13 @@ export class GameUI {
             )
             .join('')}
         </div>
-        <h4>Classic problems</h4>
+        <h4>Classic Problems</h4>
         <div class="study-signals">
           ${lld.problems
             .map(
               problem => `<div class="study-signal">
                 <div><b>${problem.name}</b><span>${problem.teaches}</span></div>
-                ${problem.scenarioId ? `<button type="button" data-study-scenario="${problem.scenarioId}">Try</button>` : ''}
+                ${problem.scenarioId ? `<button type="button" data-study-scenario="${problem.scenarioId}">Try Case</button>` : ''}
               </div>`
             )
             .join('')}
@@ -463,41 +737,11 @@ export class GameUI {
     }
   }
 
-  private updateBriefDisclosure(): void {
-    const expanded =
-      !this.briefCollapsed ||
-      (!this.briefHoverDismissed && (this.briefPointerOver || this.briefFocused));
-    this.briefEl.classList.toggle('min', !expanded);
-    this.ccEl.setAttribute('aria-expanded', String(expanded));
-  }
-
-  private updatePaletteDisclosure(): void {
-    const expanded =
-      !this.paletteCollapsed ||
-      (!this.paletteHoverDismissed && (this.palettePointerOver || this.paletteFocused));
-    this.palEl.classList.toggle('collapsed', !expanded);
-    const toggle = this.palEl.querySelector<HTMLButtonElement>('[data-pal-toggle]');
-    if (toggle) {
-      toggle.setAttribute('aria-expanded', String(expanded));
-      toggle.textContent = expanded ? 'Hide' : 'Show';
-    }
-    this.layout();
-  }
-
-  layout(): void {
-    const top = document.querySelector<HTMLElement>('.top');
-    if (top) {
-      this.briefEl.style.top = `${top.getBoundingClientRect().bottom + 10}px`;
-    }
-    const paletteHeight = this.palEl.getBoundingClientRect().height;
-    this.inspEl.style.bottom = `calc(${paletteHeight + 20}px + env(safe-area-inset-bottom, 0px))`;
-  }
-
   toast(html: string): void {
     this.toastEl.innerHTML = html;
     this.toastEl.classList.add('on');
     window.clearTimeout(this.toastTimer);
-    this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('on'), 4200);
+    this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('on'), 4000);
   }
 
   showEnd(
@@ -507,9 +751,9 @@ export class GameUI {
     secondary?: { label: string; onDismiss: () => void }
   ): void {
     const secondaryButton = secondary
-      ? `<button id="secondaryEb" type="button">${secondary.label}</button>`
+      ? `<button id="secondaryEb" class="btn-subtle" type="button">${secondary.label}</button>`
       : '';
-    this.endCardEl.innerHTML = `${html}<br><br><button class="go" id="eb">${btnLabel}</button>${secondaryButton}`;
+    this.endCardEl.innerHTML = `${html}<div class="end-actions"><button class="btn-primary" id="eb" type="button">${btnLabel}</button>${secondaryButton}</div>`;
     this.endEl.classList.add('on');
     el<HTMLButtonElement>('eb').addEventListener('click', () => {
       this.endEl.classList.remove('on');
@@ -525,8 +769,8 @@ export class GameUI {
 
   showGameOver(onRestart: () => void): void {
     this.showEnd(
-      '<div class="big">💥</div><h2>System crashed</h2><p>Three outages occurred. Review the architecture and start again.</p>',
-      'Restart',
+      '<div class="end-emoji">💥</div><h2>System Outage</h2><p>Three outages occurred. Review the bottlenecks or apply a case solution and retry.</p>',
+      'Restart Case',
       onRestart
     );
   }
@@ -537,33 +781,45 @@ export class GameUI {
     onNext: () => void,
     onExperiment: () => void
   ): void {
+    this.markCurrentCaseSolved();
     this.showEnd(
-      `<div class="big">${last ? '🏆' : '✅'}</div><h2>${stage.t}</h2><p>📖 ${stage.l}</p>`,
-      last ? 'Play from the beginning' : 'Next stage ▶',
+      `<div class="end-emoji">${last ? '🏆' : '✅'}</div><h2>${stage.t}</h2><p class="end-lesson">${stage.l}</p>`,
+      last ? 'Play Next / Restart' : 'Next Stage ▶',
       onNext,
       {
-        label: 'Experiment with this architecture',
+        label: 'Keep Inspecting',
         onDismiss: onExperiment,
       }
     );
   }
 
   renderPalette(): void {
-    const keys = (Object.keys(TY) as NodeTypeId[]).filter(
-      (k): k is Exclude<NodeTypeId, 'client'> => k !== 'client'
-    );
-    const buttons = keys
-      .map(k => {
-        const locked = !this.game.unlocked(k);
-        const fresh = this.game.isFreshUnlock(k);
-        const overBudget = !locked && !this.game.canAdd(k);
-        const cls = [locked && 'lock', fresh && 'fresh', overBudget && 'budget-limit'].filter(Boolean).join(' ');
-        const title = `${TY[k].n} · Cost ${TY[k].cost}${overBudget ? ' · Budget limit' : ''}`;
-        return `<button data-t="${k}" class="${cls}" aria-disabled="${locked || overBudget}" title="${title}">${renderNodeSvg(k)}${TY[k].n}${locked ? ' 🔒' : ''}</button>`;
-      })
-      .join('');
-    this.palEl.innerHTML = `<div class="pal-head"><strong>Services</strong><button type="button" data-pal-toggle aria-controls="pal-items">Hide</button></div><div class="pal-items" id="pal-items">${buttons}</div>`;
-    this.updatePaletteDisclosure();
+    const groupsHtml = PALETTE_GROUPS.map(group => {
+      const items = group.types
+        .map(k => {
+          const def = TY[k];
+          const locked = !this.game.unlocked(k);
+          const fresh = this.game.isFreshUnlock(k);
+          const overBudget = !locked && !this.game.canAdd(k);
+          const cls = ['pal-item', locked && 'lock', fresh && 'fresh', overBudget && 'budget-limit']
+            .filter(Boolean)
+            .join(' ');
+          const cap = def.cap ? `${def.cap >= 1000 ? `${Math.round(def.cap / 1000)}k` : def.cap}/s` : 'edge';
+          return `
+            <button data-t="${k}" class="${cls}" type="button" aria-disabled="${locked || overBudget}" title="${def.n} · Cost ${def.cost} · ${cap}">
+              <span class="pal-ico" style="--c:${def.c}">${renderNodeSvg(k)}</span>
+              <span class="pal-meta">
+                <strong>${def.n}${locked ? ' 🔒' : ''}</strong>
+                <small class="mono-num">Cost ${def.cost} · ${cap}</small>
+              </span>
+            </button>
+          `;
+        })
+        .join('');
+      return `<div class="pal-group"><div class="pal-group-title">${group.title}</div><div class="pal-group-list">${items}</div></div>`;
+    }).join('');
+
+    this.palEl.innerHTML = `<div class="pal-header"><strong>Components</strong><span>Drag or tap</span></div><div class="pal-scroll">${groupsHtml}</div>`;
   }
 
   syncStage(): void {
@@ -575,70 +831,117 @@ export class GameUI {
     const openLayers = new Set([0, ...keys.filter(k => this.game.unlocked(k)).map(k => LY[k])]).size;
 
     this.hintIndex = 0;
-    this.ccEl.textContent = `Level ${this.game.stageIndex + 1}/${this.game.stageCount} · ${openLayers}/6 layers`;
+    this.hintCardEl.hidden = true;
+    const totalHints = stage.hints?.length ?? 0;
+    this.hbBtn.textContent = totalHints ? `💡 Hint (0/${totalHints})` : '💡 Hint';
+
+    this.caseBadgeEl.textContent = this.game.scenarioId
+      ? stage.c.split('·')[0].trim()
+      : `Stage ${this.game.stageIndex + 1}/${this.game.stageCount}`;
+    this.caseTitleBtnEl.textContent = this.game.scenarioId
+      ? this.game.scenarioTitle
+      : `${stage.c}`;
+
+    this.ccEl.textContent = this.game.scenarioId
+      ? `${stage.c} · ${openLayers}/6 layers`
+      : `Level ${this.game.stageIndex + 1}/${this.game.stageCount} · ${openLayers}/6 layers`;
+
     this.syncGodModeUi();
     this.ttEl.textContent = stage.t;
     this.ppEl.textContent = stage.p;
-    if (this.critEl) {
-      const criteria = stage.criteria ?? [];
-      this.critEl.innerHTML = criteria.map(item => `<li>${item}</li>`).join('');
-      this.critEl.style.display = criteria.length ? '' : 'none';
-    }
-    this.goBtn.disabled = this.game.run;
-    this.goBtn.textContent = this.game.run ? 'Traffic running…' : 'Start traffic ▶';
-    this.scenarioSelectEl.innerHTML = `<option value="v1">Viber 27 · Campaign</option>${SCENARIO_POOL.map(
-      scenario => `<option value="${scenario.id}">${scenario.title} · ${scenario.category}</option>`
-    ).join('')}`;
-    this.scenarioSelectEl.value = this.game.scenarioId ?? 'v1';
-    this.scenarioSelectEl.title = this.game.scenarioTitle;
+
+    // Traffic mix pills
+    const pills: string[] = [
+      `<span class="mix-pill mono-num">${stage.r.toLocaleString('en-US')} RPS</span>`,
+      `<span class="mix-pill mono-num">${Math.round(stage.rd * 100)}R / ${Math.round((1 - stage.rd) * 100)}W</span>`,
+      `<span class="mix-pill mono-num">Budget ${stage.B.toLocaleString('en-US')}</span>`,
+    ];
+    if (stage.b) pills.push(`<span class="mix-pill warn mono-num">${Math.round(stage.b * 100)}% bots</span>`);
+    if (stage.s) pills.push(`<span class="mix-pill info mono-num">${Math.round(stage.s * 100)}% static</span>`);
+    if (stage.sp) pills.push(`<span class="mix-pill warn mono-num">${stage.sp}× spike</span>`);
+    if (stage.skew) pills.push(`<span class="mix-pill warn mono-num">Hot skew</span>`);
+    if (stage.deg) pills.push(`<span class="mix-pill warn mono-num">DB stalls</span>`);
+    this.trafficMixEl.innerHTML = pills.join('');
+
+    this.goBtn.classList.toggle('running', this.game.run);
+    this.goIconEl.textContent = this.game.run ? '⏸' : '▶';
+    this.goLabelEl.textContent = this.game.run ? 'Pause Traffic' : 'Start Traffic';
+
     this.renderPalette();
+    this.syncCaseSolutionPanel(true);
+    this.syncCriteria(true);
 
     if (freshlyUnlocked.length > 0 && !this.game.run) {
-      this.toast(`🔓 New component: <b>${freshlyUnlocked.map(k => TY[k].n).join(', ')}</b>`);
+      this.toast(`🔓 Unlocked: <b>${freshlyUnlocked.map(k => TY[k].n).join(', ')}</b>`);
       audio.play('unlock');
     }
     this.syncFlow(true);
-    this.layout();
+  }
+
+  private syncCriteria(force = false): void {
+    const statuses = evaluateCriteria(this.game);
+    const sig = statuses.map(s => `${s.met ? '1' : '0'}:${s.text}`).join('|');
+    if (!force && sig === this.critSig) return;
+    this.critSig = sig;
+
+    const metCount = statuses.filter(s => s.met).length;
+    this.criteriaCountEl.textContent = `${metCount}/${statuses.length}`;
+    this.critEl.innerHTML = statuses
+      .map(
+        item =>
+          `<li class="${item.met ? 'met' : ''}"><span class="crit-check">${item.met ? '✓' : '○'}</span><span>${item.text}</span></li>`
+      )
+      .join('');
+  }
+
+  private syncCaseSolutionPanel(force = false): void {
+    const bp = getCaseBlueprint(this.game);
+    const stepStates = bp.steps.map(step => isStepApplied(this.game, step));
+    const sig = `${bp.patternName}|${stepStates.map(v => (v ? 1 : 0)).join('')}|${this.game.cst}`;
+    if (!force && sig === this.stepsSig) return;
+    this.stepsSig = sig;
+
+    this.patternNameEl.textContent = bp.patternName;
+    this.solutionSummaryEl.textContent = bp.summary;
+    this.solutionStepsEl.innerHTML = bp.steps
+      .map((step, idx) => {
+        const applied = stepStates[idx];
+        return `
+          <div class="sol-step ${applied ? 'applied' : ''}">
+            <div class="sol-step-ico">${renderNodeSvg(step.nodeType)}</div>
+            <div class="sol-step-info">
+              <strong>${step.label}</strong>
+              <small>${step.reason}</small>
+            </div>
+            <button type="button" class="sol-step-btn ${applied ? 'done' : ''}" data-step-idx="${idx}" ${applied ? 'disabled' : ''}>
+              ${applied ? '✓ Applied' : '+ Apply'}
+            </button>
+          </div>
+        `;
+      })
+      .join('');
   }
 
   syncEdgeSelection(edge: SimEdge | null): void {
     this.selectedEdge = edge;
-    if (!edge) this.cablePillEl.classList.remove('on');
+    if (!edge) {
+      this.cablePillEl.classList.remove('on');
+    } else {
+      this.syncWirePopover();
+    }
   }
 
-  syncWireOverlay(overlay: {
-    draftPoints: Array<{ x: number; y: number }>;
-    snapScreen: { x: number; y: number } | null;
-    cableScreen: { x: number; y: number } | null;
-  }): void {
-    if (overlay.draftPoints.length > 1) {
-      const d = overlay.draftPoints
-        .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
-        .join(' ');
-      this.wireDraftPathEl.setAttribute('d', d);
-      this.wireDraftPathEl.classList.toggle('snapping', Boolean(overlay.snapScreen));
-    } else {
-      this.wireDraftPathEl.setAttribute('d', '');
-      this.wireDraftPathEl.classList.remove('snapping');
-    }
-
-    if (overlay.snapScreen) {
-      this.wireSnapCircleEl.setAttribute('cx', overlay.snapScreen.x.toFixed(1));
-      this.wireSnapCircleEl.setAttribute('cy', overlay.snapScreen.y.toFixed(1));
-      this.wireSnapCircleEl.classList.add('on');
-    } else {
-      this.wireSnapCircleEl.setAttribute('cx', '-100');
-      this.wireSnapCircleEl.setAttribute('cy', '-100');
-      this.wireSnapCircleEl.classList.remove('on');
-    }
-
-    if (overlay.cableScreen && this.selectedEdge) {
-      this.cablePillEl.style.left = `${overlay.cableScreen.x.toFixed(1)}px`;
-      this.cablePillEl.style.top = `${Math.max(76, overlay.cableScreen.y - 26).toFixed(1)}px`;
-      this.cablePillEl.classList.add('on');
-    } else {
+  syncWirePopover(): void {
+    if (!this.selectedEdge || !this.game.E.includes(this.selectedEdge)) {
+      this.selectedEdge = null;
       this.cablePillEl.classList.remove('on');
+      return;
     }
+    const pos = this.canvas.getWireMidpointClient(this.selectedEdge);
+    this.cableLabelEl.textContent = `${TY[this.selectedEdge.a.t].n} → ${TY[this.selectedEdge.b.t].n}`;
+    this.cablePillEl.style.left = `${pos.x.toFixed(1)}px`;
+    this.cablePillEl.style.top = `${Math.max(84, pos.y - 22).toFixed(1)}px`;
+    this.cablePillEl.classList.add('on');
   }
 
   syncFlow(force = false): void {
@@ -654,14 +957,14 @@ export class GameUI {
       tone === 'ok'
         ? 'Flow OK'
         : tone === 'error'
-          ? `${issues.filter(i => i.level === 'error').length} Flow Error`
-          : `${issues.length} Flow Check`;
+          ? `${issues.filter(i => i.level === 'error').length} Error`
+          : `${issues.length} Check`;
     this.flowPanelTitleEl.textContent =
-      issues.length === 0 ? 'Architecture Flow Check · Healthy' : `Flow Check (${issues.length})`;
+      issues.length === 0 ? 'Architecture Flow · Healthy' : `Flow Check (${issues.length})`;
 
     if (!issues.length) {
       this.flowPanelBodyEl.innerHTML =
-        '<div class="flow-ok">All connected tiers form a clean path with no detected saturation or misdirection.</div>';
+        '<div class="flow-ok">All connected tiers form a clean path with no detected bottlenecks or misdirection.</div>';
       return;
     }
 
@@ -673,40 +976,50 @@ export class GameUI {
             ${issue.nodeId ? `<button type="button" class="flow-link" data-flow-node="${issue.nodeId}">${issue.title}</button>` : `<strong>${issue.title}</strong>`}
           </div>
           <p>${issue.why}</p>
-          <small><b>Suggestion:</b> ${issue.fix}</small>
+          <small><b>Fix:</b> ${issue.fix}</small>
           ${issue.flip && issue.edge ? `<div class="flow-item-actions"><button type="button" data-flow-flip="${index}">⇄ Reverse wire</button></div>` : ''}
         </div>`
       )
       .join('');
   }
 
+  private renderEmptyInspector(): void {
+    this.inspEl.innerHTML = `
+      <div class="insp-empty">
+        <button type="button" class="btn-subtle" data-back-case="1">← Back to Case</button>
+        <p>Click any component on the canvas to inspect its live load, scale instances, wire connections, or apply bottleneck fixes.</p>
+      </div>
+    `;
+  }
+
   syncInspector(selected: SimNode | null): void {
     this.selected = selected;
     if (!selected || !this.game.N.includes(selected)) {
       this.selected = null;
-      this.inspEl.classList.remove('on');
-      this.layout();
+      if (this.activeRightTab === 'inspector') {
+        this.setRightTab('case');
+      }
       return;
     }
 
+    this.setRightTab('inspector');
     const def = TY[selected.t];
     const cap = this.game.capOf(selected);
     const capText = Number.isFinite(cap) ? `${Math.round(cap).toLocaleString('en-US')} RPS` : 'Unlimited';
     const status = describeNodeStatus(this.game, selected);
-    this.inspEl.classList.add('on');
 
     const scaleButtons = def.sc
       ? ['−', '+', '+10', '⬆']
           .map(
             label =>
-              `<button data-a="${label}" class="${label === '⬆' && selected.big ? 'on' : ''}">${label}</button>`
+              `<button type="button" data-a="${label}" class="scale-btn ${label === '⬆' && selected.big ? 'on' : ''}">${label === '⬆' ? '4× ⬆' : label}</button>`
           )
           .join('')
       : '';
 
     const deleteButton =
-      selected.t === 'client' ? '' : '<button data-a="✕" class="no">Delete</button>';
-    const connectButton = '<button data-a="link" class="connect">Connect</button>';
+      selected.t === 'client' ? '' : '<button type="button" data-a="✕" class="btn-danger">Delete</button>';
+    const connectButton = '<button type="button" data-a="link" class="btn-connect">Wire From Here</button>';
     const fix = this.game.suggestFix(selected);
     const fixButton =
       fix?.action && (this.game.run || selected.u > 0.7 || selected.t === 'db')
@@ -716,34 +1029,101 @@ export class GameUI {
     const linkCandidates = this.game.N.filter(
       candidate =>
         candidate !== selected &&
-        candidate.t !== 'client' &&
-        !this.game.E.some(edge => edge.a === selected && edge.b === candidate)
-    ).slice(0, 4);
+        !this.game.E.some(
+          edge =>
+            (edge.a === selected && edge.b === candidate) ||
+            (edge.a === candidate && edge.b === selected)
+        )
+    ).slice(0, 5);
     const quickLinks = linkCandidates.length
-      ? `<div class="quick-links"><span>Quick link →</span>${linkCandidates
+      ? `<div class="quick-links"><span>Quick wire ↔</span>${linkCandidates
           .map(
             c =>
-              `<button type="button" data-quick-link="${c.id}" title="Connect ${def.n} → ${TY[c.t].n}">${TY[c.t].n}</button>`
+              `<button type="button" data-quick-link="${c.id}" title="Connect ${def.n} ↔ ${TY[c.t].n}">${TY[c.t].n}</button>`
           )
           .join('')}</div>`
       : '';
 
     const good = def.goodWhen?.length ? `<small><b>Use when:</b> ${def.goodWhen.join(' ')}</small>` : '';
     const bad = def.badWhen?.length ? `<small><b>Costs:</b> ${def.badWhen.join(' ')}</small>` : '';
-    const knowledge = `<details class="insp-details"><summary>Design notes & trade-offs</summary><div class="component-knowledge"><small>${def.what}</small><small>${def.why}</small><small>${def.analogy}</small><small>Examples: ${def.examples.join(', ')}</small>${good}${bad}${fix ? `<b>Suggestion:</b> ${fix.title} · ${fix.why}` : ''}</div></details>`;
 
-    this.inspEl.innerHTML = `<div class="ii">${renderNodeSvg(selected.t, 'insp-ico')} <b>${def.n}</b> <span class="status-pill ${status.tone}">${status.label} · ${status.measure}</span><small>${status.figures} · cost ${this.game.costOf(selected).toLocaleString('en-US')} (cap ${capText})</small>${status.detail ? `<small>${status.detail}</small>` : ''}</div>${connectButton}${scaleButtons}${fixButton}${deleteButton}${quickLinks}${knowledge}`;
-    this.layout();
+    this.inspEl.innerHTML = `
+      <div class="insp-top-bar">
+        <button type="button" class="btn-subtle btn-xs" data-back-case="1">← Case</button>
+        <span class="status-pill ${status.tone}">${status.label} · ${status.measure}</span>
+      </div>
+      <div class="insp-hero">
+        <span class="insp-ico-box" style="--c:${def.c}">${renderNodeSvg(selected.t)}</span>
+        <div>
+          <h3>${def.n}</h3>
+          <small class="mono-num">Cost ${this.game.costOf(selected).toLocaleString('en-US')} · Cap ${capText}</small>
+        </div>
+      </div>
+      <div class="insp-diag">
+        <p>${status.figures}</p>
+        ${status.detail ? `<small>${status.detail}</small>` : ''}
+      </div>
+      <div class="insp-controls">
+        ${scaleButtons ? `<div class="scale-row">${scaleButtons}</div>` : ''}
+        <div class="action-row">${connectButton}${deleteButton}</div>
+        ${fixButton ? `<div class="fix-row">${fixButton}</div>` : ''}
+      </div>
+      ${quickLinks}
+      <div class="component-knowledge">
+        <strong>Architecture Notes</strong>
+        <small>${def.what}</small>
+        <small>${def.why}</small>
+        <small><b>Analogy:</b> ${def.analogy}</small>
+        <small><b>Examples:</b> ${def.examples.join(', ')}</small>
+        ${good}
+        ${bad}
+      </div>
+    `;
   }
 
-  syncHud(): void {
+  private renderSparkline(
+    values: number[],
+    maxFloor: number,
+    lineEl: SVGPathElement,
+    areaEl: SVGPathElement
+  ): void {
+    if (values.length < 2) {
+      lineEl.setAttribute('d', '');
+      areaEl.setAttribute('d', '');
+      return;
+    }
+    const maxVal = Math.max(maxFloor, ...values) * 1.1;
+    const w = 120;
+    const h = 26;
+    const pts = values.map((v, i) => {
+      const x = (i / (values.length - 1)) * w;
+      const y = h - clamp(v / maxVal, 0, 1) * (h - 4) - 2;
+      return { x, y };
+    });
+    const dLine = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+    const dArea = `${dLine} L ${w} ${h} L 0 ${h} Z`;
+    lineEl.setAttribute('d', dLine);
+    areaEl.setAttribute('d', dArea);
+  }
+
+  syncHud(nowMs = performance.now()): void {
     const active = this.game.RR >= 1;
     const stage = this.game.S;
     const targetSec = stage.sec ?? 8;
 
     this.rpsEl.textContent = Math.round(this.game.RR).toLocaleString('en-US');
     this.sucEl.textContent = active ? `${Math.round(this.game.succ * 100)}%` : '—';
-    this.latEl.textContent = active ? `${Math.round(this.game.lat * 1.8)} ms` : '—';
+    this.sucEl.style.color = active
+      ? this.game.succ >= 0.97
+        ? 'var(--ok)'
+        : this.game.succ >= 0.75
+          ? 'var(--warn)'
+          : 'var(--bad)'
+      : '';
+
+    const latMs = Math.round(this.game.lat * 1.8);
+    this.latEl.textContent = active ? `${latMs} ms` : '—';
+
     if (this.game.godMode) {
       this.cstEl.textContent = 'UNLIMITED';
       this.bbEl.style.width = '100%';
@@ -751,27 +1131,52 @@ export class GameUI {
     } else {
       this.cstEl.textContent = `${this.game.cst.toLocaleString('en-US')} / ${stage.B.toLocaleString('en-US')}`;
       this.bbEl.style.width = `${clamp((this.game.cst / stage.B) * 100, 0, 100)}%`;
-      this.bbEl.style.background = this.game.cst > stage.B ? 'var(--bad)' : '';
+      this.bbEl.style.background =
+        this.game.cst > stage.B
+          ? 'var(--bad)'
+          : this.game.cst > stage.B * 0.85
+            ? 'var(--warn)'
+            : 'var(--ok)';
     }
+
     this.hpEl.textContent = '❤'.repeat(this.game.lives) + '🖤'.repeat(3 - this.game.lives);
+    this.zoomPctEl.textContent = `${Math.round(this.canvas.zoom * 100)}%`;
+
     this.palEl.querySelectorAll<HTMLButtonElement>('button[data-t]').forEach(button => {
       const type = button.dataset.t as Exclude<NodeTypeId, 'client'>;
       const locked = !this.game.unlocked(type);
       const overBudget = !locked && !this.game.canAdd(type);
       button.classList.toggle('budget-limit', overBudget);
       button.setAttribute('aria-disabled', String(locked || overBudget));
-      button.title = `${TY[type].n} · Cost ${TY[type].cost}${overBudget ? ' · Budget limit' : ''}`;
     });
 
     if (this.game.run) {
-      this.susWrapEl.style.display = 'block';
+      this.susWrapEl.style.display = 'flex';
       const validationProgress = this.game.validating ? this.game.validation : this.game.sus;
-      const phase = this.game.validating ? 'Validation' : 'Stability';
+      const phase = this.game.validating ? 'Validating' : 'Stability';
       this.susBarEl.style.width = `${clamp((validationProgress / targetSec) * 100, 0, 100)}%`;
-      this.susTxtEl.textContent = `${phase}: ${validationProgress.toFixed(1)} / ${targetSec} sec`;
+      this.susTxtEl.textContent = `${phase} ${validationProgress.toFixed(1)}/${targetSec}s`;
     } else {
       this.susWrapEl.style.display = 'none';
     }
+
+    // Update live sparklines every ~250ms while running
+    if (this.game.run && nowMs - this.lastSparkMs >= 220) {
+      this.lastSparkMs = nowMs;
+      this.rpsHistory.push(this.game.RR);
+      this.latHistory.push(active ? latMs : 0);
+      if (this.rpsHistory.length > 42) this.rpsHistory.shift();
+      if (this.latHistory.length > 42) this.latHistory.shift();
+
+      this.sparkRpsValEl.textContent = `${Math.round(this.game.RR).toLocaleString('en-US')}/s`;
+      this.sparkLatValEl.textContent = active ? `${latMs} ms` : '—';
+      this.renderSparkline(this.rpsHistory, stage.r, this.sparkRpsLineEl, this.sparkRpsAreaEl);
+      this.renderSparkline(this.latHistory, 120, this.sparkLatLineEl, this.sparkLatAreaEl);
+    }
+
+    this.syncCriteria(false);
+    this.syncCaseSolutionPanel(false);
     this.syncFlow(false);
+    if (this.selectedEdge) this.syncWirePopover();
   }
 }

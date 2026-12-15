@@ -1,11 +1,14 @@
-# Viber 27 · System Design Architecture Studio
+# Viber 27 · System Design Architecture Observatory
 
-An interactive 3D system design game built with Vite, TypeScript, and Three.js. It teaches architecture trade-offs through a staged 0 to 1M RPS campaign and a 28-scenario pool.
+An interactive 3D system design game built with Vite, TypeScript, and Three.js. Layered glass architecture panels hold physical 3D hardware models, live traffic streaks, and telemetry nameplates. It teaches architecture trade-offs through a staged 0 to 1M RPS campaign and a 28-scenario pool.
 
 ## Features
 
-- 3D studio without a character: desk, monitor, laptop, lamp, keyboard, mug, and responsive camera.
-- Live workstation screens show the traffic, success ratio, and p95 latency of the running stage.
+- 3D architecture observatory: six layered glass columns on a glowing grid floor, PBR room environment lighting, bloom, stars, and a dark mission-control stage (with a light chrome option and a straight-on Front view).
+- Physical 3D hardware models for every component: client capsule crew, CDN globe with orbit rings and POP satellites, rate-limiter funnel, load-balancer hub, API rack, Redis wafer stack, Kafka slab tray, consistent-hash ring, circuit-breaker coils, Postgres cylinder with replica, and read-replica sync bridge.
+- Live telemetry nameplates anchored to each model show capacity, utilization, throughput, and health state; nameplates tuck under models when the column is crowded.
+- Layered, direction-agnostic wiring: thick haloed cables with animated arrows, packets, and occupancy-aware throughput badges. Drag from either port to any target, click a cable or badge to reveal actions, and flip or delete connections.
+- Case Solution Blueprints: every campaign stage and real-world scenario has a step-by-step blueprint that applies directly onto the live board (nodes, replicas, wiring, and scaling), with before/after pass-criteria checks.
 - Six architecture layers and eleven core components.
 - Eight-stage 0 to 1M RPS campaign plus 28 playable scenarios.
 - Progressive hints that name the constraint, the trade-off, and the direction, never the component that solves it.
@@ -13,8 +16,8 @@ An interactive 3D system design game built with Vite, TypeScript, and Three.js. 
 - Component knowledge: what it is, when to use it, what it costs, fix suggestions, connection advice, and flow health checks.
 - Top-right GODMODE control that disables the budget and forces 0% success for inspection. It never costs a life and toggles back safely.
 - Budget enforcement, traffic simulation, p95 latency, success ratio, and Kafka queue state.
-- Touch and mouse controls, Web Audio effects, and responsive HUD.
-- Fast cable drawing: drag a port, drop near a card to snap, or tap source then target. Links chain until Esc.
+- Touch and mouse controls, Web Audio effects, pan/zoom/fit, and responsive HUD.
+- Fast cable drawing: drag a port, drop near a model to snap, or tap source then target. Links chain until Esc.
 
 ## Scenario Pool
 
@@ -41,17 +44,20 @@ index.html             # App entry and HUD
 src/
   constants.ts         # Layers, components, campaign stages
   scenarios.ts         # Primer and Playground scenario pool
+  case-solutions.ts    # Applied case-solution blueprints and criteria checks
   types.ts             # Shared domain types
   sim.ts               # Traffic, capacity, budget, stage and scenario state
   connection.ts        # Port hit testing
   connection-advice.ts # Known bad connection rules
   flow-check.ts        # App-style topology health checks
-  input.ts             # Pointer, drag, connection and palette input
+  input.ts             # 3D picking, port drag, node drag, wire and palette input
   ui.ts                # HUD, hints, scenario picker, inspector and modals
-  scene.ts             # Three.js scene and architecture board
-  player.ts            # Studio workstation (desk, screens, lamp, mug)
+  observatory.ts       # Three.js observatory: layers, models, wires, camera, badges
+  node-models.ts       # Physical 3D hardware models per component type
   logos.ts             # Component card rendering
-  vfx.ts               # Traffic particles and effects
+  status.ts            # Shared status tone / labelling helpers
+  knowledge.ts         # Component knowledge base
+  vfx.ts               # Traffic packets, rings and spark effects
   audio.ts             # Web Audio effects
   main.ts              # App bootstrap and the single render loop
   style.css            # Responsive interface and animation styles
@@ -59,6 +65,7 @@ tests/
   sim.test.ts          # Campaign simulation, budget and progression
   scenarios.test.ts    # Pool, hint and criteria validation
   playground.test.ts   # Component knowledge, connection and flow checks
+  case-solutions.test.ts # Blueprint validation across every stage and case
 ```
 
 ## Run
@@ -76,11 +83,13 @@ The development server defaults to `http://localhost:5173`.
 ## Controls
 
 - Drag a service from the palette onto a layer, or click it to place it in an open slot.
-- Drag a node to move it inside its layer.
-- Drag from either port to draw a cable. Drop near a card to snap to it.
+- Drag a 3D model to move it inside its layer.
+- Drag from either port to draw a cable. Drop near a model to snap to it.
 - Select a node and tap another node to link them. Links chain until you press Esc.
 - Press C to start a link from the selected node, Delete to remove a node.
-- Click a cable midpoint to remove it.
+- Click a cable or its throughput badge to select it, then flip or delete it from the cable pill (Delete also removes the selected wire).
+- Press Space to start/pause traffic, R to reset, F or 0 to fit the system, and Esc to cancel a draft or selection.
+- Scroll to zoom, drag empty space to pan, and use the 3D / Front toggle and theme button in the top bar.
 
 ## Hint Rules
 

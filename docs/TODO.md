@@ -1,5 +1,22 @@
 # Viber 27 · TODO
 
+## 3B gözlemevi ve fiziksel donanım modelleri (bu tur)
+
+Masa/lamba/karakter sahneleri tamamen kaldırıldı. Yerine katmanlı cam sütunlar ve her bileşen için ayrı fiziksel 3B donanım modeli olan "mimari gözlemevi" geldi.
+
+- [x] Katmanlı cam sütunlar, zemin ızgarası, yıldız/aurora arka planı, PBR oda ortamı, bloom ve kamera fit/zoom/pan eklendi.
+- [x] 11 bileşen türünün her biri için özgün 3B model (`src/node-models.ts`): istemci ekibi, CDN küresi, rate-limiter hunisi, load-balancer göbeği, API rafı, Redis dilimleri, Kafka bloğu, tutarlı hash halkası, devre kesici bobinleri, Postgres + replika silindirleri.
+- [x] Model üstünde canlı telemetri isim levhaları (kapasite, doluluk, throughput, sağlık); sıkışık sütunlarda levha modelin altına kayıyor.
+- [x] Yön bağımsız kalın kablolar: çift port bağlantısı, animasyonlu ok ve paketler, doluluk durumuna göre gizlenen throughput rozetleri.
+- [x] Bağlantı seçimi ve kablo aksiyon çubuğu: tıklayınca seçme, yön çevirme (ters yön engellenince uyarı), silme.
+- [x] Vaka çözüm planları (`src/case-solutions.ts`): kampanya ve gerçek senaryoların adım adım çözümü canlı tahtaya uygulanıyor; düğüm, kopya, kablo ve ölçüt durumu anında güncelleniyor.
+- [x] 3D / Front görünümü, açık/koyu arayüz teması, zoom, pan, fit ve 820 px mobil yerleşim düzeltmeleri.
+- [x] 1440×900 ve 1920×1080'de QA: aşama 1, twitter-feed, video-upload, sürükleme, port snap, rozet tıklama, silme, tema, front görünüm; konsol hatası yok.
+- [x] 36 test, tip kontrolü ve üretim derlemesi geçiyor.
+- [ ] Daha büyük ekranlarda (2K/4K) model ölçeği ve etiket yoğunluğu için ayrı QA.
+- [ ] Mobil dokunmatik cihazlarda port sürükleme ve 3B model performansı için gerçek cihaz testi.
+- [ ] Katman cam panelleri için ekran uzayında daha belirgin blueprint çizgileri / derinlik ipuçları.
+
 ## Atlas kaynakları (bu tur)
 
 `one-stop-system-design-resource` ve `one-stop-low-level-design-resource` havuzla karşılaştırıldı. URL shortener, feed, chat, ödeme, Uber, crawler, KV, cache, kuyruk ve gözlemlenebilirlik zaten vardı; o senaryolar değiştirilmedi.

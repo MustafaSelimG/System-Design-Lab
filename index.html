@@ -1,5 +1,5 @@
-<!DOCTYPE html>
-<html lang="en">
+﻿<!DOCTYPE html>
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -7,130 +7,277 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
       rel="stylesheet"
     />
   </head>
   <body>
-    <div id="boot">
-      <i></i>
-      <div>Loading the 3D Architecture Studio…</div>
-      <div id="bootErr">
-        The 3D scene cannot open on this device (WebGL may be unavailable). Update the browser or
-        open it on another device.
-      </div>
+    <div class="studio-shell">
+      <!-- Top Studio Header -->
+      <header class="studio-bar">
+        <div class="bar-left">
+          <div class="brand">
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="4" width="6" height="6" rx="1.5" />
+                <rect x="15" y="4" width="6" height="6" rx="1.5" />
+                <rect x="9" y="14" width="6" height="6" rx="1.5" />
+                <path d="M9 7h6M6 10v2.5a2 2 0 0 0 2 2h1M18 10v2.5a2 2 0 0 1-2 2h-1" />
+              </svg>
+            </span>
+            <span class="brand-name">Viber 27</span>
+          </div>
+
+          <div class="case-nav-group">
+            <button id="prevCaseBtn" class="icon-btn" type="button" title="Previous case">‹</button>
+            <button id="casePickerBtn" class="case-picker-btn" type="button" title="Browse all cases & campaign levels">
+              <span class="case-picker-badge" id="caseBadge">Case 1/8</span>
+              <span class="case-picker-title" id="caseTitleBtn">Campaign · Morning traffic</span>
+              <span class="case-picker-chev">▾</span>
+            </button>
+            <button id="nextCaseBtn" class="icon-btn" type="button" title="Next case">›</button>
+          </div>
+        </div>
+
+        <div class="bar-center">
+          <div class="transport-group" role="toolbar" aria-label="Simulation controls">
+            <button id="go" class="btn-primary" type="button" title="Start or pause traffic (Space)">
+              <span id="goIcon">▶</span>
+              <span id="goLabel">Start Traffic</span>
+            </button>
+            <button id="rst" class="btn-subtle" type="button" title="Reset board (R)">↺ Reset</button>
+            <button id="speedBtn" class="btn-subtle mono-num" type="button" title="Toggle simulation speed">1×</button>
+            <button id="tidyBtn" class="btn-subtle" type="button" title="Auto-arrange nodes cleanly">✦ Tidy</button>
+            <div class="seg-toggle" role="group" aria-label="Canvas projection mode">
+              <button id="viewIsoBtn" type="button" class="on" title="3D depth observatory view">3D</button>
+              <button id="viewFlatBtn" type="button" title="Straight-on front view">Front</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="bar-right">
+          <button
+            id="flowPill"
+            class="flow-pill ok"
+            type="button"
+            aria-expanded="false"
+            aria-controls="flowPanel"
+            title="Inspect architecture flow checks"
+          >
+            <span id="flowDot" class="flow-dot ok"></span>
+            <span id="flowText">Flow OK</span>
+          </button>
+          <button id="studyBtn" class="btn-subtle" type="button" aria-expanded="false" aria-controls="studyModal">
+            Guide
+          </button>
+          <button id="themeBtn" class="icon-btn" type="button" title="Toggle Light / Dark theme" aria-label="Toggle Light or Dark theme">
+            ☀
+          </button>
+          <button id="mu" class="icon-btn" type="button" title="Mute or unmute audio" aria-label="Toggle audio">
+            🔊
+          </button>
+          <button
+            id="godModeBtn"
+            class="god-mode"
+            type="button"
+            aria-pressed="false"
+            title="Disable budget limits and inspect failures safely"
+          >
+            GODMODE
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Studio Workspace -->
+      <main class="studio-workspace">
+        <!-- Left Component Palette -->
+        <aside class="dock-left" id="pal" aria-label="Architecture components"></aside>
+
+        <!-- Center Direct System Canvas -->
+        <section class="canvas-stage" aria-label="System Architecture Canvas">
+          <!-- Floating KPI Telemetry Strip -->
+          <div class="kpi-strip canvas-overlay-ui">
+            <div class="kpi-pill">
+              <small>Traffic</small>
+              <b id="rps" class="mono-num">0</b>
+            </div>
+            <div class="kpi-pill">
+              <small>Success</small>
+              <b id="suc" class="mono-num">—</b>
+            </div>
+            <div class="kpi-pill">
+              <small>p95</small>
+              <b id="lat" class="mono-num">—</b>
+            </div>
+            <div class="kpi-pill kpi-budget">
+              <div class="kpi-budget-row">
+                <small>Budget</small>
+                <b id="cst" class="mono-num">0</b>
+              </div>
+              <div class="kpi-bar"><i id="bb"></i></div>
+            </div>
+            <div class="kpi-pill">
+              <small>Health</small>
+              <b id="hp">❤❤❤</b>
+            </div>
+            <div class="kpi-pill kpi-stability" id="susWrap">
+              <div class="kpi-budget-row">
+                <small id="susTxt">Stability 0.0 / 8s</small>
+              </div>
+              <div class="kpi-bar"><i id="susBar"></i></div>
+            </div>
+          </div>
+
+          <!-- Interactive Canvas Root -->
+          <div id="canvasRoot" class="canvas-root"></div>
+
+          <!-- Selected Wire Action Pill -->
+          <div id="cablePill" class="cable-pill canvas-overlay-ui" role="toolbar" aria-label="Selected connection actions">
+            <span id="cableLabel" class="cable-label"></span>
+            <button id="cableFlipBtn" type="button" title="Reverse flow direction">⇄ Flip</button>
+            <button id="cableDelBtn" type="button" class="danger" title="Remove connection">✕ Unplug</button>
+          </div>
+
+          <!-- Bottom-Left Wire Legend -->
+          <div class="canvas-legend canvas-overlay-ui" aria-hidden="true">
+            <span><i class="leg-dot fine"></i>Healthy</span>
+            <span><i class="leg-dot busy"></i>Busy</span>
+            <span><i class="leg-dot over"></i>Overload</span>
+            <span class="leg-wire-hint">Drag any port → any node</span>
+          </div>
+
+          <!-- Bottom-Center Live Telemetry Sparklines -->
+          <div class="sparkline-strip canvas-overlay-ui" id="sparkStrip">
+            <div class="spark-card">
+              <div class="spark-head">
+                <span>Throughput</span>
+                <b id="sparkRpsVal" class="mono-num">0/s</b>
+              </div>
+              <svg id="sparkRpsSvg" class="spark-svg" viewBox="0 0 120 26" preserveAspectRatio="none">
+                <path id="sparkRpsArea" class="spark-area rps" d="" />
+                <path id="sparkRpsLine" class="spark-line rps" d="" />
+              </svg>
+            </div>
+            <div class="spark-card">
+              <div class="spark-head">
+                <span>p95 Latency</span>
+                <b id="sparkLatVal" class="mono-num">—</b>
+              </div>
+              <svg id="sparkLatSvg" class="spark-svg" viewBox="0 0 120 26" preserveAspectRatio="none">
+                <path id="sparkLatArea" class="spark-area lat" d="" />
+                <path id="sparkLatLine" class="spark-line lat" d="" />
+              </svg>
+            </div>
+          </div>
+
+          <!-- Bottom-Right Zoom Controls -->
+          <div class="zoom-pill canvas-overlay-ui" role="group" aria-label="Zoom controls">
+            <button id="zoomOutBtn" type="button" title="Zoom out">−</button>
+            <span id="zoomPct" class="mono-num">100%</span>
+            <button id="zoomInBtn" type="button" title="Zoom in">+</button>
+            <button id="zoomFitBtn" type="button" title="Fit system to screen (F)">Fit</button>
+          </div>
+        </section>
+
+        <!-- Right Contextual Case & Inspector Drawer -->
+        <aside class="dock-right" id="sidePanel" aria-label="Case solutions and node inspector">
+          <div class="panel-tabs">
+            <button id="tabCaseBtn" type="button" class="on">Case & Solutions</button>
+            <button id="tabInspBtn" type="button">Inspector</button>
+          </div>
+
+          <!-- Case & Solutions Pane -->
+          <div id="casePane" class="panel-scroll">
+            <div class="case-header">
+              <span class="chip" id="cc">Level 1/8</span>
+              <h2 id="tt"></h2>
+              <p id="pp"></p>
+              <div class="traffic-mix" id="trafficMix"></div>
+            </div>
+
+            <div class="section-block">
+              <div class="section-title-row">
+                <h3>Pass Criteria</h3>
+                <span class="criteria-count mono-num" id="criteriaCount">0/0</span>
+              </div>
+              <ul class="crit-list" id="crit"></ul>
+            </div>
+
+            <div class="section-block solution-block">
+              <div class="section-title-row">
+                <h3>Case Solution Blueprint</h3>
+                <span class="pattern-badge" id="patternName">Pattern</span>
+              </div>
+              <p class="solution-summary" id="solutionSummary"></p>
+              <div class="solution-steps" id="solutionSteps"></div>
+              <div class="solution-actions">
+                <button id="applySolutionBtn" class="btn-accent" type="button">
+                  ✨ Apply Full Solution
+                </button>
+                <button id="hb" class="btn-subtle" type="button">💡 Hint</button>
+              </div>
+            </div>
+
+            <div class="hint-card" id="hintCard" hidden></div>
+
+            <div class="wire-tips">
+              <strong>Controls</strong>
+              <span>Drag from any node port to any target (direction auto-aligns) · Drag nodes freely · Scroll to zoom · Space to start/pause.</span>
+            </div>
+          </div>
+
+          <!-- Node Inspector Pane -->
+          <div id="insp" class="panel-scroll" hidden></div>
+        </aside>
+      </main>
     </div>
 
-    <div id="gl"></div>
-
-    <!-- CSS + SVG Wire Overlay for Playground-style snap feedback & quick cable controls -->
-    <div id="wireHud" class="wire-hud" aria-hidden="true">
-      <svg id="wireSvg" class="wire-svg">
-        <path id="wireDraftPath" class="wire-draft-path" d="" />
-        <circle id="wireSnapCircle" class="wire-snap-ring" cx="-100" cy="-100" r="14" />
-      </svg>
-      <div id="cablePill" class="cable-pill" role="toolbar" aria-label="Selected connection actions">
-        <button id="cableFlipBtn" type="button" title="Reverse connection direction">⇄ Flip</button>
-        <button id="cableDelBtn" type="button" class="no" title="Disconnect cable">✕ Unplug</button>
-      </div>
-    </div>
-
-    <div class="top-right-actions">
-      <button
-        id="flowPill"
-        class="flow-pill"
-        type="button"
-        aria-expanded="false"
-        aria-controls="flowPanel"
-        title="Inspect architecture flow checks"
-      >
-        <span id="flowDot" class="flow-dot"></span>
-        <span id="flowText">Flow OK</span>
-      </button>
-      <button
-        id="studyBtn"
-        class="study-btn"
-        type="button"
-        aria-expanded="false"
-        aria-controls="studyModal"
-        title="Open System Design Primer & Nutshell study guide"
-      >📖 Guide</button>
-      <button
-        id="godModeBtn"
-        class="god-mode"
-        type="button"
-        aria-pressed="false"
-        title="Disable budget limits and prevent system failure"
-      >GODMODE</button>
-    </div>
-
-    <div id="flowPanel" class="card flow-panel" role="region" aria-label="Architecture Flow Check">
+    <!-- Flow Diagnostics Popover -->
+    <div id="flowPanel" class="flow-panel" role="region" aria-label="Architecture Flow Check">
       <div class="flow-head">
         <strong id="flowPanelTitle">Flow check</strong>
-        <button id="flowCloseBtn" type="button" aria-label="Close flow check">×</button>
+        <button id="flowCloseBtn" class="icon-btn" type="button" aria-label="Close flow check">×</button>
       </div>
       <div id="flowPanelBody" class="flow-body"></div>
     </div>
 
-    <div class="top">
-      <h1>Viber 27</h1>
-      <label class="scenario-picker">
-        <span>Scenario pool</span>
-        <select id="scenarioSelect" aria-label="Scenario pool"></select>
-      </label>
-      <div class="stats">
-        <div class="card stat"><small>Traffic</small><b id="rps">0</b></div>
-        <div class="card stat"><small>Success</small><b id="suc">—</b></div>
-        <div class="card stat"><small>p95</small><b id="lat">—</b></div>
-        <div class="card stat">
-          <small>Budget</small><b id="cst">0</b>
-          <div class="bar"><i id="bb"></i></div>
+    <!-- Case Browser Modal -->
+    <div id="caseModal" class="modal-backdrop" role="dialog" aria-label="Select a System Design Case">
+      <div class="modal-card case-modal-card">
+        <div class="modal-head">
+          <div>
+            <h2>System Design Cases</h2>
+            <p class="modal-sub">Select a campaign stage or real-world architecture case to solve on the live canvas.</p>
+          </div>
+          <button id="caseModalCloseBtn" class="icon-btn" type="button" aria-label="Close case catalog">×</button>
         </div>
-        <div class="card stat"><small>Lives</small><b id="hp">❤❤❤</b></div>
+        <div class="case-filter-row" id="caseFilters"></div>
+        <div class="case-grid" id="caseGrid"></div>
       </div>
     </div>
 
-    <div class="card brief" id="brief">
-      <button class="chip" id="cc" type="button" aria-expanded="true" aria-controls="brief-body" title="Collapse or expand the task panel"></button>
-      <h2 id="tt"></h2>
-      <p id="pp"></p>
-      <ul class="crit" id="crit"></ul>
-      <div class="bd" id="brief-body">
-        <div class="sus-wrap" id="susWrap">
-          <small id="susTxt">Stability: 0.0 / 8 sec</small>
-          <div class="bar"><i id="susBar"></i></div>
-        </div>
-        <div class="acts">
-          <button id="hb">💡 Hint</button>
-          <button class="go" id="go">Start traffic ▶</button>
-          <button id="rst" title="Reset the scene">↺</button>
-          <button id="mu" title="Mute or unmute">🔊</button>
-        </div>
-        <p class="hint">
-          Drag from any port (snaps magnetically), tap a port then tap target, Shift+Click a node,
-          or use Quick Links in the inspector. Scroll mouse wheel to zoom.
-        </p>
-      </div>
-    </div>
-
-    <div class="card pal" id="pal"></div>
-    <div class="card insp" id="insp"></div>
-    <div class="toast" id="toast"></div>
-    <div class="end" id="end"><div class="card" id="endc"></div></div>
-
-    <div id="studyModal" class="study-modal" role="dialog" aria-label="System Design Study Guide">
-      <div class="card study-card">
+    <!-- Study Guide Modal -->
+    <div id="studyModal" class="modal-backdrop" role="dialog" aria-label="System Design Study Guide">
+      <div class="modal-card study-card">
         <div class="study-head">
           <div class="study-tabs" role="tablist">
             <button id="tabNutshell" type="button" class="on" role="tab" aria-selected="true">Nutshell</button>
-            <button id="tabPrimer" type="button" role="tab" aria-selected="false">Primer Reference</button>
-            <button id="tabLld" type="button" role="tab" aria-selected="false">Inside the service</button>
+            <button id="tabPrimer" type="button" class="tab-btn" role="tab" aria-selected="false">Primer Reference</button>
+            <button id="tabLld" type="button" class="tab-btn" role="tab" aria-selected="false">Inside the service</button>
           </div>
-          <button id="studyCloseBtn" type="button" aria-label="Close study guide">×</button>
+          <button id="studyCloseBtn" class="icon-btn" type="button" aria-label="Close study guide">×</button>
         </div>
         <div id="studyBody" class="study-body"></div>
       </div>
     </div>
+
+    <!-- Stage Win / Crash Modal -->
+    <div class="end" id="end">
+      <div class="modal-card end-card" id="endc"></div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -1,38 +1,33 @@
-import { LX, LY, TY } from './constants.ts';
-import {
-  boardToScreen,
-  findSnapTarget,
-  hitEdgeAt,
-  portCoords,
-  portSideAt,
-  type PortSide,
-  type SnapTarget,
-} from './connection.ts';
 import { audio } from './audio.ts';
-import type { DraftLink, StudioScene } from './scene.ts';
-import { BOARD_H, clamp, type Game } from './sim.ts';
+import { findSnapTarget } from './connection.ts';
+import { LX, LY, TY } from './constants.ts';
+import type { DraftWire, ObservatoryScene } from './observatory.ts';
+import { BOARD_H, BOARD_W, clamp, type Game } from './sim.ts';
 import type { NodeTypeId, SimEdge, SimNode } from './types.ts';
-import { curvePoint, curvePointRaw } from './vfx.ts';
 
 export interface InputCallbacks {
   onSelect: (node: SimNode | null) => void;
   onEdgeSelect?: (edge: SimEdge | null) => void;
   onToast: (html: string) => void;
+  onToggleTraffic?: () => void;
+  onResetBoard?: () => void;
 }
 
 export class InputController {
   selected: SimNode | null = null;
   selectedEdge: SimEdge | null = null;
-  draftLink: DraftLink | null = null;
+  draftWire: DraftWire | null = null;
+  linkFrom: SimNode | null = null;
 
-  private movingNode: { node: SimNode; dy: number } | null = null;
+  private movingNode: { node: SimNode; dx: number; dy: number } | null = null;
+  private panning: { lastX: number; lastY: number } | null = null;
   private draggingType: NodeTypeId | null = null;
-  private linkFrom: SimNode | null = null;
+  private dragStartPos: { x: number; y: number } | null = null;
   private ghostEl: HTMLDivElement | null = null;
 
   constructor(
     private readonly game: Game,
-    private readonly studio: StudioScene,
+    private readonly scene: ObservatoryScene,
     private readonly paletteEl: HTMLElement,
     private readonly cb: InputCallbacks
   ) {
@@ -41,39 +36,19 @@ export class InputController {
     this.bindGlobal();
   }
 
-  private hitNode(x: number, y: number): SimNode | undefined {
-    return this.game.N.find(n => Math.abs(x - n.x) <= 76 && Math.abs(y - n.y) <= 42);
-  }
-
-  /** Nearest valid target for a released cable, so a drop near a card still connects. */
-  private snapTarget(x: number, y: number, from: SimNode, reach = 130): SimNode | undefined {
-    let best: SimNode | undefined;
-    let bestDistance = reach;
-    for (const node of this.game.N) {
-      if (node === from || node.t === 'client') continue;
-      if (this.game.E.some(edge => edge.a === from && edge.b === node)) continue;
-      const distance = Math.hypot(x - node.x, y - node.y);
-      if (distance < bestDistance) {
-        best = node;
-        bestDistance = distance;
-      }
-    }
-    return best;
-  }
-
   private addInOpenSlot(type: NodeTypeId): void {
     const x = LX[LY[type]];
-    for (const y of [270, 150, 390, 110, 430, 190, 350]) {
-      if (!this.game.N.some(n => n.x === x && Math.abs(n.y - y) < 90)) {
-        const created = this.game.tryMk(type, y);
+    for (const y of [270, 155, 385, 95, 445, 210, 330]) {
+      if (!this.game.N.some(n => Math.abs(n.x - x) < 90 && Math.abs(n.y - y) < 80)) {
+        const created = this.game.tryMk(type, y, x);
         if (created) this.select(created);
-        else this.cb.onToast('This component cannot be added because the budget limit was reached.');
+        else this.cb.onToast('Budget limit reached — remove or downscale a tier first.');
         return;
       }
     }
-    const created = this.game.tryMk(type, 270);
+    const created = this.game.tryMk(type, 270, x);
     if (created) this.select(created);
-    else this.cb.onToast('This component cannot be added because the budget limit was reached.');
+    else this.cb.onToast('Budget limit reached — remove or downscale a tier first.');
   }
 
   select(node: SimNode | null): void {
@@ -89,76 +64,45 @@ export class InputController {
   }
 
   connectNodes(source: SimNode, target: SimNode): boolean {
-    if (source === target || target.t === 'client') return false;
-    if (this.game.E.some(edge => edge.a === source && edge.b === target)) {
-      this.cb.onToast('This connection already exists.');
+    const result = this.game.smartConnect(source, target);
+    if (!result) {
+      this.cb.onToast('Cannot connect these components in that direction.');
       return false;
     }
-    const advice = this.game.connectionAdvice(source, target);
-    if (advice) {
-      this.cb.onToast(`⚠️ ${advice.problem} <b>Suggestion:</b> ${advice.suggestion}`);
+    if (result.duplicate) {
+      this.cb.onToast('These two components are already connected.');
+      return false;
     }
-    this.game.connect(source, target);
-    audio.play('link');
-    this.select(target);
-    return true;
-  }
-
-  getWireOverlayGeometry(): {
-    draftPoints: Array<{ x: number; y: number }>;
-    snapScreen: { x: number; y: number } | null;
-    cableScreen: { x: number; y: number } | null;
-  } {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    let draftPoints: Array<{ x: number; y: number }> = [];
-    let snapScreen: { x: number; y: number } | null = null;
-
-    if (this.draftLink) {
-      const fromPort: PortSide = this.draftLink.fromPort ?? 'out';
-      const snap: SnapTarget | null = findSnapTarget(
-        this.game.N,
-        this.game.E,
-        this.draftLink.from,
-        this.draftLink.x,
-        this.draftLink.y
+    if (result.advice) {
+      this.cb.onToast(`💡 ${result.advice.problem} <b>Tip:</b> ${result.advice.suggestion}`);
+    } else if (result.flipped) {
+      this.cb.onToast(
+        `Connected: <b>${TY[result.edge.a.t].n}</b> → <b>${TY[result.edge.b.t].n}</b> (auto-oriented).`
       );
-      const start = portCoords(this.draftLink.from, fromPort);
-      const endX = snap ? snap.x : this.draftLink.x;
-      const endY = snap ? snap.y : this.draftLink.y;
-      const dir: 1 | -1 = fromPort === 'out' ? 1 : -1;
-      draftPoints = [];
-      for (let i = 0; i <= 14; i++) {
-        const pt = curvePointRaw(start.x, start.y, endX, endY, i / 14, dir);
-        draftPoints.push(boardToScreen(this.studio.camera, pt.x, pt.y, w, h, pt.z));
-      }
-      if (snap) {
-        snapScreen = boardToScreen(this.studio.camera, snap.x, snap.y, w, h, 0.22);
-      }
     }
-
-    let cableScreen: { x: number; y: number } | null = null;
-    if (this.selectedEdge && this.game.E.includes(this.selectedEdge)) {
-      const mid = curvePoint(this.selectedEdge.a, this.selectedEdge.b, 0.5);
-      cableScreen = boardToScreen(this.studio.camera, mid.x, mid.y, w, h, mid.z);
-    } else if (this.selectedEdge) {
-      this.selectEdge(null);
-    }
-
-    return { draftPoints, snapScreen, cableScreen };
+    audio.play('link');
+    this.select(result.edge.b);
+    return true;
   }
 
   startLinkFrom(node: SimNode): void {
     if (!this.game.N.includes(node)) return;
     this.linkFrom = node;
     this.select(node);
-    this.studio.renderer.domElement.classList.add('connection-mode');
-    this.cb.onToast(`Source: <b>${TY[node.t].n}</b>. Tap the target service now.`);
+    this.scene.root.classList.add('connection-mode');
+    this.cb.onToast(`Wiring from <b>${TY[node.t].n}</b> — click any target component (Esc to finish).`);
   }
 
   private clearLinkMode(): void {
     this.linkFrom = null;
-    this.studio.renderer.domElement.classList.remove('connection-mode');
+    this.scene.root.classList.remove('connection-mode');
+  }
+
+  private setCursor(kind: string | null): void {
+    const cl = this.scene.root.classList;
+    cl.toggle('cursor-port', kind === 'port');
+    cl.toggle('cursor-node', kind === 'node');
+    cl.toggle('cursor-edge', kind === 'edge');
   }
 
   private moveGhost(clientX: number, clientY: number): void {
@@ -167,151 +111,215 @@ export class InputController {
     this.ghostEl.style.top = `${clientY}px`;
   }
 
+  private findNodeById(id: number): SimNode | undefined {
+    return this.game.N.find(n => n.id === id);
+  }
+
   private bindCanvas(): void {
-    const canvas = this.studio.renderer.domElement;
+    const root = this.scene.root;
 
-    canvas.addEventListener('pointerdown', e => {
-      canvas.setPointerCapture(e.pointerId);
-      const pt = this.studio.screenToBoard(e.clientX, e.clientY);
-      const hit = this.hitNode(pt.x, pt.y);
+    root.addEventListener('pointerdown', e => {
+      if (e.button !== 0 && e.button !== 1) return;
+      const target = e.target as HTMLElement;
 
-      if (this.linkFrom) {
-        const source = this.linkFrom;
-        this.clearLinkMode();
-        if (hit && hit !== source && hit.t !== 'client') {
-          if (this.game.E.some(edge => edge.a === source && edge.b === hit)) {
-            this.cb.onToast('This connection already exists.');
-            this.select(source);
-            return;
-          }
-          const advice = this.game.connectionAdvice(source, hit);
-          if (advice) {
-            this.cb.onToast(`⚠️ ${advice.problem} <b>Suggestion:</b> ${advice.suggestion}`);
-          }
-          this.game.connect(source, hit);
-          audio.play('link');
-          this.select(hit);
-          // Keep the cable source on the new node so a chain of links needs no extra clicks.
-          this.linkFrom = hit;
-          this.studio.renderer.domElement.classList.add('connection-mode');
-          this.cb.onToast(
-            `Link added: <b>${TY[source.t].n}</b> → <b>${TY[hit.t].n}</b>. Tap the next target, or press Esc.`
-          );
-        } else {
-          this.select(source);
-          this.cb.onToast(
-            hit === source
-              ? 'Connection mode closed.'
-              : hit
-                ? 'The user node cannot be a connection target.'
-                : 'Connection cancelled.'
-          );
-        }
-        return;
-      }
-
-      if (hit && e.shiftKey && this.selected && this.selected !== hit && hit.t !== 'client') {
-        if (this.connectNodes(this.selected, hit)) {
-          this.cb.onToast(`Link added: <b>${TY[this.selected.t]?.n ?? ''}</b> → <b>${TY[hit.t].n}</b>.`);
-        }
-        return;
-      }
-
-      if (hit) {
-        const fromPort = portSideAt(hit, pt.x, pt.y);
-        if (fromPort) {
-          this.selectEdge(null);
-          this.draftLink = { from: hit, x: pt.x, y: pt.y, fromPort };
-          this.studio.renderer.domElement.classList.add('connection-mode');
-          return;
-        }
-        this.select(hit);
-        this.movingNode = { node: hit, dy: pt.y - hit.y };
-        return;
-      }
-
-      const edgeHit = hitEdgeAt(this.game.E, pt.x, pt.y);
-      if (edgeHit) {
-        if (e.shiftKey) {
-          this.game.removeEdge(edgeHit);
-          this.selectEdge(null);
-          audio.play('unlink');
-        } else {
+      // Wire badge click selects the wire
+      const badge = target.closest<HTMLElement>('.wire-badge');
+      if (badge) {
+        e.preventDefault();
+        e.stopPropagation();
+        const edge = this.game.E[Number(badge.dataset.edge)];
+        if (edge) {
           this.select(null);
-          this.selectEdge(edgeHit);
+          this.selectEdge(edge);
           audio.play('pop');
         }
         return;
       }
 
+      if (e.button === 1) {
+        e.preventDefault();
+        root.setPointerCapture(e.pointerId);
+        this.panning = { lastX: e.clientX, lastY: e.clientY };
+        root.classList.add('panning');
+        return;
+      }
+
+      // Ports -> start dragging a wire (any port, any direction)
+      const portHit = this.scene.pickPort(e.clientX, e.clientY, this.game);
+      if (portHit) {
+        e.preventDefault();
+        const hit = portHit.node;
+        if (this.linkFrom && this.linkFrom !== hit) {
+          const src = this.linkFrom;
+          this.clearLinkMode();
+          this.connectNodes(src, hit);
+          return;
+        }
+        const pt = this.scene.screenToBoard(e.clientX, e.clientY);
+        root.setPointerCapture(e.pointerId);
+        this.selectEdge(null);
+        this.draftWire = {
+          from: hit,
+          boardX: pt.x,
+          boardY: pt.y,
+          snapNode: null,
+          fromPort: portHit.side,
+        };
+        root.classList.add('connection-mode');
+        this.setCursor(null);
+        return;
+      }
+
+      // Node body
+      const node = this.scene.pickNode(e.clientX, e.clientY);
+      if (node) {
+        e.preventDefault();
+        if (this.linkFrom) {
+          const src = this.linkFrom;
+          this.clearLinkMode();
+          if (node !== src) {
+            if (this.connectNodes(src, node)) {
+              this.linkFrom = node;
+              root.classList.add('connection-mode');
+            }
+          } else {
+            this.select(node);
+          }
+          return;
+        }
+        if (e.shiftKey && this.selected && this.selected !== node) {
+          this.connectNodes(this.selected, node);
+          return;
+        }
+        const pt = this.scene.screenToBoard(e.clientX, e.clientY);
+        root.setPointerCapture(e.pointerId);
+        this.select(node);
+        this.movingNode = { node, dx: pt.x - node.x, dy: pt.y - node.y };
+        root.classList.add('moving-node');
+        this.setCursor(null);
+        return;
+      }
+
+      // Edge pick
+      const edge = this.scene.pickEdge(e.clientX, e.clientY);
+      if (edge) {
+        e.preventDefault();
+        if (e.shiftKey) {
+          this.game.removeEdge(edge);
+          this.selectEdge(null);
+          audio.play('unlink');
+        } else {
+          this.select(null);
+          this.selectEdge(edge);
+          audio.play('pop');
+        }
+        return;
+      }
+
+      // Empty space
+      if (this.linkFrom) {
+        this.clearLinkMode();
+        this.cb.onToast('Connection mode closed.');
+        return;
+      }
       this.select(null);
       this.selectEdge(null);
+      root.setPointerCapture(e.pointerId);
+      this.panning = { lastX: e.clientX, lastY: e.clientY };
+      root.classList.add('panning');
     });
 
-    canvas.addEventListener('pointermove', e => {
-      const pt = this.studio.screenToBoard(e.clientX, e.clientY);
-      if (this.draftLink) {
-        this.draftLink.x = pt.x;
-        this.draftLink.y = pt.y;
+    root.addEventListener('pointermove', e => {
+      this.scene.setPointer(e.clientX, e.clientY);
+
+      if (this.panning) {
+        this.scene.panBy(e.clientX - this.panning.lastX, e.clientY - this.panning.lastY);
+        this.scene.clearHover();
+        this.setCursor(null);
+        this.panning.lastX = e.clientX;
+        this.panning.lastY = e.clientY;
+        return;
       }
+
+      if (this.draftWire) {
+        const pt = this.scene.screenToBoard(e.clientX, e.clientY);
+        this.draftWire.boardX = pt.x;
+        this.draftWire.boardY = pt.y;
+        const snap = findSnapTarget(this.game.N, this.game.E, this.draftWire.from, pt.x, pt.y, 150);
+        this.draftWire.snapNode = snap && snap.node !== this.draftWire.from ? snap.node : null;
+        return;
+      }
+
       if (this.movingNode) {
-        this.movingNode.node.y = clamp(pt.y - this.movingNode.dy, 60, BOARD_H - 60);
+        const pt = this.scene.screenToBoard(e.clientX, e.clientY);
+        this.movingNode.node.x = clamp(pt.x - this.movingNode.dx, 60, BOARD_W - 60);
+        this.movingNode.node.y = clamp(pt.y - this.movingNode.dy, 58, BOARD_H - 58);
+        return;
       }
+
+      const kind = this.scene.hoverAt(e.clientX, e.clientY, this.game);
+      this.setCursor(kind);
     });
 
-    canvas.addEventListener('pointerup', e => {
-      const pt = this.studio.screenToBoard(e.clientX, e.clientY);
-      if (this.draftLink) {
-        const from = this.draftLink.from;
-        const direct = this.hitNode(pt.x, pt.y);
-        const target =
-          direct && direct !== from && direct.t !== 'client'
-            ? direct
-            : this.snapTarget(pt.x, pt.y, from);
-        if (
-          target &&
-          target.t !== 'client' &&
-          !this.game.E.some(edge => edge.a === from && edge.b === target)
-        ) {
-          const advice = this.game.connectionAdvice(from, target);
-          if (advice) {
-            this.cb.onToast(`⚠️ ${advice.problem} <b>Suggestion:</b> ${advice.suggestion}`);
-          }
-          this.game.connect(from, target);
-          audio.play('link');
-          this.select(target);
-          this.linkFrom = target;
-          this.studio.renderer.domElement.classList.add('connection-mode');
-          this.cb.onToast(
-            `Link added: <b>${TY[from.t].n}</b> → <b>${TY[target.t].n}</b>. Tap the next target, or press Esc.`
-          );
+    root.addEventListener('pointerup', e => {
+      if (this.panning) {
+        this.panning = null;
+        root.classList.remove('panning');
+      }
+
+      if (this.draftWire) {
+        const draft = this.draftWire;
+        const from = draft.from;
+        const direct = this.scene.pickNode(e.clientX, e.clientY);
+        let target: SimNode | null = direct && direct !== from ? direct : null;
+        if (!target) {
+          const pt = this.scene.screenToBoard(e.clientX, e.clientY);
+          const snap = findSnapTarget(this.game.N, this.game.E, from, pt.x, pt.y, 150);
+          if (snap && snap.node !== from) target = snap.node;
         }
-        this.draftLink = null;
+        if (target) this.connectNodes(from, target);
+        this.draftWire = null;
+        if (!this.linkFrom) root.classList.remove('connection-mode');
       }
-      this.movingNode = null;
-      if (!this.linkFrom) this.studio.renderer.domElement.classList.remove('connection-mode');
+
+      if (this.movingNode) {
+        this.movingNode = null;
+        root.classList.remove('moving-node');
+      }
     });
 
-    canvas.addEventListener('pointercancel', () => {
-      this.draftLink = null;
+    const cancelDrag = (): void => {
+      this.draftWire = null;
       this.movingNode = null;
-      this.studio.renderer.domElement.classList.remove('connection-mode');
+      this.panning = null;
+      root.classList.remove('panning', 'moving-node');
+      if (!this.linkFrom) root.classList.remove('connection-mode');
+    };
+    root.addEventListener('pointercancel', cancelDrag);
+    root.addEventListener('pointerleave', () => {
+      if (!this.draftWire && !this.movingNode && !this.panning) {
+        this.scene.clearHover();
+        this.scene.clearPointer();
+        this.setCursor(null);
+      }
     });
 
-    canvas.addEventListener(
+    root.addEventListener(
       'wheel',
       e => {
+        if ((e.target as Element)?.closest('.canvas-overlay-ui')) return;
         e.preventDefault();
-        this.studio.zoomCamera(e.deltaY);
+        const factor = Math.exp(-clamp(e.deltaY, -240, 240) * 0.0014);
+        this.scene.zoomAt(e.clientX, e.clientY, factor);
       },
       { passive: false }
     );
 
-    canvas.addEventListener('dblclick', e => {
-      const pt = this.studio.screenToBoard(e.clientX, e.clientY);
-      if (!this.hitNode(pt.x, pt.y)) {
-        this.studio.resetZoom();
-      }
+    root.addEventListener('dblclick', e => {
+      const target = e.target as Element;
+      if (target.closest('.wire-badge')) return;
+      if (this.scene.pickNode(e.clientX, e.clientY)) return;
+      this.scene.fitToViewport(this.game);
     });
   }
 
@@ -322,14 +330,15 @@ export class InputController {
       this.clearLinkMode();
       const type = btn.dataset.t as Exclude<NodeTypeId, 'client'>;
       if (!this.game.unlocked(type)) {
-        this.cb.onToast('This component is not available in this scenario yet.');
+        this.cb.onToast('This component unlocks in a later stage or case.');
         return;
       }
       if (!this.game.canAdd(type)) {
-        this.cb.onToast('This component cannot be added because the budget limit was reached.');
+        this.cb.onToast('Budget limit reached — remove or downscale a component first.');
         return;
       }
       this.draggingType = type;
+      this.dragStartPos = { x: e.clientX, y: e.clientY };
       this.ghostEl = document.createElement('div');
       this.ghostEl.className = 'gh';
       this.ghostEl.textContent = TY[type].n;
@@ -342,22 +351,31 @@ export class InputController {
     window.addEventListener('pointerdown', () => audio.arm(), { once: true });
 
     window.addEventListener('pointermove', e => {
-      this.studio.setPointerParallax(e.clientX, e.clientY);
       this.moveGhost(e.clientX, e.clientY);
     });
 
     window.addEventListener('pointerup', e => {
       if (!this.draggingType) return;
       const type = this.draggingType;
+      const start = this.dragStartPos;
       this.draggingType = null;
+      this.dragStartPos = null;
       this.ghostEl?.remove();
       this.ghostEl = null;
 
-      if (e.target === this.studio.renderer.domElement) {
-        const pt = this.studio.screenToBoard(e.clientX, e.clientY);
-        const created = this.game.tryMk(type, pt.y);
+      const movedDist = start ? Math.hypot(e.clientX - start.x, e.clientY - start.y) : 0;
+      const canvasRect = this.scene.root.getBoundingClientRect();
+      const insideCanvas =
+        e.clientX >= canvasRect.left &&
+        e.clientX <= canvasRect.right &&
+        e.clientY >= canvasRect.top &&
+        e.clientY <= canvasRect.bottom;
+
+      if (movedDist > 12 && insideCanvas) {
+        const pt = this.scene.screenToBoard(e.clientX, e.clientY);
+        const created = this.game.tryMk(type, clamp(pt.y, 60, BOARD_H - 60), clamp(pt.x, 60, BOARD_W - 60));
         if (created) this.select(created);
-        else this.cb.onToast('This component cannot be added because the budget limit was reached.');
+        else this.cb.onToast('Budget limit reached — remove or downscale a component first.');
       } else {
         this.addInOpenSlot(type);
       }
@@ -366,19 +384,44 @@ export class InputController {
     window.addEventListener('pointercancel', () => {
       if (!this.draggingType) return;
       this.draggingType = null;
+      this.dragStartPos = null;
       this.ghostEl?.remove();
       this.ghostEl = null;
     });
 
     window.addEventListener('keydown', e => {
-      if (e.key === '0' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)) {
-        this.studio.resetZoom();
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA')) {
         return;
       }
-      if (e.key === 'Escape' && this.linkFrom) {
-        this.clearLinkMode();
-        this.cb.onToast('Connection mode closed.');
+
+      if (e.key === '0' || e.key === 'f' || e.key === 'F') {
+        this.scene.fitToViewport(this.game);
         return;
+      }
+      if (e.key === ' ') {
+        e.preventDefault();
+        this.cb.onToggleTraffic?.();
+        return;
+      }
+      if (e.key === 'r' || e.key === 'R') {
+        this.cb.onResetBoard?.();
+        return;
+      }
+      if (e.key === 'Escape') {
+        if (this.linkFrom) {
+          this.clearLinkMode();
+          this.cb.onToast('Connection mode closed.');
+          return;
+        }
+        if (this.selectedEdge) {
+          this.selectEdge(null);
+          return;
+        }
+        if (this.selected) {
+          this.select(null);
+          return;
+        }
       }
       if ((e.key === 'c' || e.key === 'C') && this.selected && !this.linkFrom) {
         this.startLinkFrom(this.selected);
@@ -387,6 +430,7 @@ export class InputController {
       if ((e.key === 'Delete' || e.key === 'Backspace') && this.selected && this.selected.t !== 'client') {
         this.game.removeNode(this.selected);
         this.select(null);
+        audio.play('unlink');
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && this.selectedEdge) {
         this.game.removeEdge(this.selectedEdge);
         this.selectEdge(null);

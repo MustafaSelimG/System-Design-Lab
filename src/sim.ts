@@ -103,18 +103,18 @@ export class Game {
 
   // ---- board setup -------------------------------------------------------
 
-  mk(t: NodeTypeId, y: number): SimNode {
-    const node = this.tryMk(t, y);
+  mk(t: NodeTypeId, y: number, x?: number): SimNode {
+    const node = this.tryMk(t, y, x);
     if (!node) throw new RangeError('Adding this node would exceed the stage budget.');
     return node;
   }
 
-  tryMk(t: NodeTypeId, y: number): SimNode | null {
+  tryMk(t: NodeTypeId, y: number, x?: number): SimNode | null {
     if (!this.canAdd(t)) return null;
     const n: SimNode = {
       id: ++this.uid,
       t,
-      x: LX[LY[t]],
+      x: x !== undefined ? clamp(x, 60, BOARD_W - 60) : LX[LY[t]],
       y: clamp(y, 60, BOARD_H - 60),
       born: typeof performance !== 'undefined' ? performance.now() : Date.now(),
       k: 1,
@@ -138,6 +138,59 @@ export class Game {
     const bx = b.x - 66, by = b.y;
     this.cb.onPlace?.(bx, by);
     return e;
+  }
+
+  /**
+   * Direction-agnostic connection: accepts either drag direction (e.g. DB -> API or API -> Client)
+   * and automatically orients the wire along the natural architectural flow.
+   */
+  shouldFlipWiring(a: SimNode, b: SimNode): boolean {
+    if (b.t === 'client') return true;
+    if (a.t === 'client') return false;
+    if (this.connectionAdvice(a, b)?.flip) return true;
+    if (a.t === 'rl' && b.t === 'cdn') return true;
+    if ((a.t === 'ch' || a.t === 'cb') && (b.t === 'redis' || b.t === 'kafka')) return true;
+    if (a.t === 'rep' && b.t === 'db') return true;
+    return LY[a.t] > LY[b.t];
+  }
+
+  smartConnect(
+    a: SimNode,
+    b: SimNode
+  ): { edge: SimEdge; flipped: boolean; duplicate: boolean; advice?: ConnectionAdvice } | null {
+    if (a === b) return null;
+    const flipped = this.shouldFlipWiring(a, b);
+    const src = flipped ? b : a;
+    const dst = flipped ? a : b;
+    if (dst.t === 'client') return null;
+
+    const existing = this.E.find(e => e.a === src && e.b === dst);
+    if (existing) {
+      return { edge: existing, flipped, duplicate: true };
+    }
+    const advice = this.connectionAdvice(src, dst);
+    const edge = this.connect(src, dst);
+    return { edge, flipped, duplicate: false, advice };
+  }
+
+  /** Align all nodes cleanly onto their architectural layer columns with balanced vertical spacing. */
+  tidyLayout(): void {
+    const byLayer = new Map<number, SimNode[]>();
+    for (const node of this.N) {
+      const layer = LY[node.t];
+      const bucket = byLayer.get(layer) ?? [];
+      bucket.push(node);
+      byLayer.set(layer, bucket);
+    }
+    for (const [layer, nodes] of byLayer) {
+      nodes.sort((u, v) => u.y - v.y || u.id - v.id);
+      const step = nodes.length <= 1 ? 0 : Math.min(130, 380 / (nodes.length - 1));
+      const startY = BOARD_H / 2 - ((nodes.length - 1) * step) / 2;
+      nodes.forEach((node, idx) => {
+        node.x = LX[layer];
+        node.y = clamp(Math.round(startY + idx * step), 75, BOARD_H - 75);
+      });
+    }
   }
 
   initBoard(): void {

@@ -100,7 +100,7 @@ export class VfxSystem {
 
   step(game: Game, dt: number): void {
     for (const e of game.E) {
-      if (e.f > 0 && this.packets.length < PACKET_LIMIT && Math.random() < Math.min(0.72, e.f / 5000)) {
+      if (e.f > 0 && this.packets.length < PACKET_LIMIT && Math.random() < Math.min(0.085, e.f / 50000)) {
         this.packets.push({ e, t: 0, v: 0.75 + Math.random() * 0.35 });
       }
     }
