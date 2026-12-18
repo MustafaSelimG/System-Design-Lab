@@ -10,8 +10,106 @@
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
       rel="stylesheet"
     />
+    <meta name="theme-color" content="#05070d" />
+    <style>
+      .room-host { display: none; }
+      html[data-mode='host'] .room-host { display: block; }
+      html[data-mode='host'] .studio-shell,
+      html[data-mode='host'] .flow-panel,
+      html[data-mode='host'] .modal-backdrop,
+      html[data-mode='host'] .toast,
+      html[data-mode='host'] .end { display: none !important; }
+      html[data-mode='screen'] .room-host { display: none !important; }
+    </style>
+    <script>
+      (function () {
+        var q = new URLSearchParams(location.search);
+        var root = document.documentElement;
+        var screen = q.get('screen') === '1';
+        var embed = q.get('embed') === '1';
+        var small = window.matchMedia('(max-width: 720px)').matches;
+        if (!screen && small && q.get('room') !== '1') {
+          location.replace('?screen=1');
+          return;
+        }
+        root.dataset.mode = screen ? 'screen' : 'host';
+        if (embed) root.dataset.embed = '1';
+        document.title = screen ? 'Viber 27 · System Design Studio' : 'Viber 27 · Night Studio';
+      })();
+    </script>
   </head>
   <body>
+    <div id="roomHost" class="room-host" aria-label="Viber 27 night studio">
+      <canvas id="roomCanvas" class="room-canvas" aria-hidden="true"></canvas>
+
+      <div id="roomScreen" class="room-screen">
+        <div id="roomQuad" class="room-quad">
+          <div class="room-glare" aria-hidden="true"></div>
+        </div>
+      </div>
+      <div class="room-vignette" aria-hidden="true"></div>
+
+      <div class="room-chrome room-top">
+        <div class="room-top-left">
+          <div class="room-brand">
+            <span class="room-brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8">
+                <rect x="3" y="4" width="6" height="6" rx="1.5" />
+                <rect x="15" y="4" width="6" height="6" rx="1.5" />
+                <rect x="9" y="14" width="6" height="6" rx="1.5" />
+                <path d="M9 7h6M6 10v2.5a2 2 0 0 0 2 2h1M18 10v2.5a2 2 0 0 1-2 2h-1" />
+              </svg>
+            </span>
+            <span class="room-brand-text">
+              <strong>Viber 27</strong>
+              <small>Night Studio</small>
+            </span>
+          </div>
+          <div class="room-status" id="roomStatus" data-state="idle">
+            <i aria-hidden="true"></i>
+            <span id="roomStatusText">Linking game</span>
+          </div>
+        </div>
+
+        <div class="room-cam" id="roomCam" role="group" aria-label="Camera view">
+          <button type="button" data-cam="tps" class="on" aria-pressed="true" title="Over-the-shoulder view (1)">TPS</button>
+          <button type="button" data-cam="wide" aria-pressed="false" title="Room wide shot (2)">Wide</button>
+          <button type="button" data-cam="focus" aria-pressed="false" title="Screen focus (3)">Screen</button>
+        </div>
+      </div>
+
+      <div class="room-chrome room-hud" id="roomHud">
+        <span class="hud-live"><i aria-hidden="true"></i><span id="roomLiveLabel">LINK</span></span>
+        <span class="hud-stage" id="roomStage">System design studio</span>
+        <span class="hud-sep" aria-hidden="true"></span>
+        <span class="hud-stats" id="roomStats">—</span>
+        <span class="hud-lives" id="roomLives">❤❤❤</span>
+      </div>
+
+      <div class="room-chrome room-hint" id="roomHint">
+        Click the monitor to play · Drag the room to look · Scroll to zoom · <b>3</b> screen focus
+      </div>
+
+      <div class="room-focus-exit" id="roomFocusExit" hidden>
+        <button type="button" id="roomExitFocus">⤡ Back to the room</button>
+        <span>Tab</span>
+      </div>
+
+      <div class="room-loading" id="roomLoading" role="status">
+        <span class="room-spinner" aria-hidden="true"></span>
+        <b>Booting the night studio</b>
+        <small>Waking the rig and linking the live canvas…</small>
+      </div>
+
+      <div class="room-fallback" id="roomFallback" hidden>
+        <div class="room-fallback-card">
+          <strong>The 3D studio could not start</strong>
+          <p>Your browser or GPU blocked WebGL. The game itself still runs — open it directly to keep playing.</p>
+          <a href="?screen=1">Open the game directly</a>
+        </div>
+      </div>
+    </div>
+
     <div class="studio-shell">
       <!-- Top Studio Header -->
       <header class="studio-bar">

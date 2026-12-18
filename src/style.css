@@ -2940,3 +2940,129 @@ button:disabled {
     right: 8px;
   }
 }
+
+/* ---- Mode gates ---------------------------------------------------------- */
+/* The host shell is only mounted on the default room page. `?screen=1` boots
+   the bare game (and is what the 3D monitor embeds). */
+
+.room-host {
+  display: none;
+}
+
+html[data-mode='host'] .room-host {
+  display: block;
+}
+
+html[data-mode='host'] .studio-shell,
+html[data-mode='host'] .flow-panel,
+html[data-mode='host'] .modal-backdrop,
+html[data-mode='host'] .toast,
+html[data-mode='host'] .end {
+  display: none !important;
+}
+
+html[data-mode='screen'] .room-host {
+  display: none !important;
+}
+
+/* ---- Embedded monitor layout -------------------------------------------- */
+/* The game runs at 1280x720 inside the monitor; tighten the studio chrome so
+   the canvas stays readable while it is projected onto the 3D screen. */
+
+html[data-embed='1'] body {
+  background: #05070d;
+}
+
+html[data-embed='1'] .studio-shell {
+  grid-template-rows: 48px 1fr;
+}
+
+html[data-embed='1'] .studio-bar {
+  gap: 6px;
+  padding: 0 9px;
+}
+
+html[data-embed='1'] .bar-left,
+html[data-embed='1'] .bar-center,
+html[data-embed='1'] .bar-right {
+  gap: 5px;
+}
+
+html[data-embed='1'] .brand {
+  display: none;
+}
+
+html[data-embed='1'] .case-picker-btn {
+  padding: 5px 9px;
+}
+
+html[data-embed='1'] .case-picker-title {
+  max-width: 148px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-embed='1'] .icon-btn {
+  width: 28px;
+  height: 28px;
+}
+
+html[data-embed='1'] .btn-primary,
+html[data-embed='1'] .btn-subtle {
+  padding: 7px 10px;
+  font-size: 11px;
+}
+
+html[data-embed='1'] .studio-workspace {
+  grid-template-columns: 200px minmax(0, 1fr) 300px;
+}
+
+html[data-embed='1'] .dock-left .pal-scroll {
+  gap: 9px;
+  padding: 8px 8px 12px;
+}
+
+html[data-embed='1'] .pal-item {
+  gap: 7px;
+  padding: 6px 8px;
+  font-size: 11px;
+}
+
+html[data-embed='1'] .kpi-strip {
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  gap: 5px;
+}
+
+html[data-embed='1'] .canvas-stage .kpi-pill {
+  min-width: 54px;
+  padding: 4px 7px;
+}
+
+html[data-embed='1'] .canvas-stage .kpi-pill b {
+  font-size: 12px;
+}
+
+html[data-embed='1'] .sparkline-strip,
+html[data-embed='1'] .canvas-legend {
+  display: none;
+}
+
+html[data-embed='1'] .zoom-pill {
+  right: 8px;
+  bottom: 8px;
+}
+
+html[data-embed='1'] .panel-scroll {
+  padding: 10px;
+}
+
+html[data-embed='1'] #themeBtn {
+  display: none;
+}
+
+html[data-embed='1'] .dock-right {
+  border-left-color: rgba(125, 160, 230, 0.16);
+}

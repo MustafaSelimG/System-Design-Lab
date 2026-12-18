@@ -1,6 +1,21 @@
 # Viber 27 · TODO
 
-## 3B gözlemevi ve fiziksel donanım modelleri (bu tur)
+## PC-first 3B oda ve TPS karakter (bu tur)
+
+Varsayılan giriş artık oyunun kendisi değil, oyunun masadaki monitöre yansıtıldığı 3B gece stüdyosu. Oyun iframe içinde çalışıyor; monitör dörtgenine perspektif homografi ile oturuyor ve odadayken tamamen oynanabiliyor.
+
+- [x] Host/screen yönlendirmesi: `/` oda, `/?screen=1` tam ekran oyun, `/?screen=1&embed=1` monitör içi kompakt oyun, `/?room=1` dar ekranda odayı zorlar.
+- [x] Prosedürel karakter: oturuş pozisyonu, iki kemikli IK kollar, klavye/fare kullanımı, baş ve göz takibi, nefes, öne eğilme, zafer yumruğu ve çöküş animasyonu.
+- [x] Gece stüdyosu sahnesi: meşe masa, krem sandalye, kol lambası, şehir manzaralı pencere, RGB kule, kupa, halı, bias aydınlatma ve monitör parlaması.
+- [x] TPS / Wide / Screen kameraları; sürükleyerek yörünge, tekerlekle zoom, `1`/`2`/`3` kısayolları ve odak modunda `Tab` ile geri dönüş.
+- [x] `postMessage` köprüsü: 250 ms telemetri, imleç, win/crash/place/lose olayları, hazır el sıkışması ve odak değişimi; HUD'da durum, aşama adı, rps, başarı ve canlar.
+- [x] Monitör dörtgeni `matrix3d` homografi ile her karede güncelleniyor; iframe tıklamaları monitörün içine düşüyor.
+- [x] 1440×900, 1920×1080 ve 680×900 QA: TPS/Wide/Screen geçişleri, monitörden oynama, `Tab` dönüşü, dar ekran yönlendirmesi; konsol hatası yok.
+- [x] Tip kontrolü, 36 test ve üretim derlemesi geçiyor.
+- [ ] Sketchfab GLB'si OAuth istediği için indirilemedi; ileride sağlanan bir avatar modeli prosedürel karakterin yerine bağlanabilir.
+- [ ] 2K/4K ekranlarda monitör yazılarının okunabilirliği ve karakter detayı için ayrı görsel QA.
+
+## 3B gözlemevi ve fiziksel donanım modelleri
 
 Masa/lamba/karakter sahneleri tamamen kaldırıldı. Yerine katmanlı cam sütunlar ve her bileşen için ayrı fiziksel 3B donanım modeli olan "mimari gözlemevi" geldi.
 
@@ -137,4 +152,5 @@ Sonraki playground işleri:
 
 ## Avatar durumu
 
-- Oyun artık karaktersiz çalışıyor; harici avatar modeli ve karakter hattı repoda yok.
+- Karakter bu turda prosedürel olarak geri geldi: `src/room-character.ts` içinde rig, IK kollar, klavye/fare animasyonu ve baş takibi var.
+- Harici GLB/avatar hattı repoda yok. Sketchfab indirmesi kimlik doğrulama istediği için model içe aktarılmadı.
