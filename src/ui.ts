@@ -11,6 +11,7 @@ import { LY, ST, TY } from './constants.ts';
 import { flowHealthTone } from './flow-check.ts';
 import { KNOWLEDGE_GUIDE } from './knowledge.ts';
 import { exampleBrand, NODE_BRAND, renderLogoImg, renderNodeSvg } from './logos.ts';
+import { LARGE_CAPACITY_X, LARGE_COST_X, copiesLabel, scalingSummary } from './scaling.ts';
 import { SCENARIO_POOL } from './scenarios.ts';
 import { clamp, type Game } from './sim.ts';
 import { describeNodeStatus } from './status.ts';
@@ -1013,13 +1014,28 @@ export class GameUI {
     const capText = Number.isFinite(cap) ? `${Math.round(cap).toLocaleString('en-US')} RPS` : 'Unlimited';
     const status = describeNodeStatus(this.game, selected);
 
-    const scaleButtons = def.sc
-      ? ['−', '+', '+10', '⬆']
-          .map(
-            label =>
-              `<button type="button" data-a="${label}" class="scale-btn ${label === '⬆' && selected.big ? 'on' : ''}">${label === '⬆' ? '4× ⬆' : label}</button>`
-          )
-          .join('')
+    const canGrow = (by: number): boolean => this.game.canScale(selected, selected.k + by, selected.big);
+    const OVER_BUDGET = 'Over the stage budget. Remove a component or raise the budget first.';
+    const scaleControls = def.sc
+      ? `
+        <div class="scale-axis">
+          <div class="scale-axis-head"><b>Horizontal · copies</b><span class="mono-num">${copiesLabel(selected.k)}</span></div>
+          <small>Identical copies behind the traffic tier. Each copy adds capacity and cost; if one fails, the others keep serving.</small>
+          <div class="scale-row">
+            <button type="button" data-a="−" class="scale-btn" ${selected.k <= 1 ? 'disabled' : ''} title="Remove one copy">− copy</button>
+            <button type="button" data-a="+" class="scale-btn" ${canGrow(1) ? '' : 'disabled'} title="${canGrow(1) ? 'Add one copy' : OVER_BUDGET}">+ copy</button>
+            <button type="button" data-a="+10" class="scale-btn" ${canGrow(10) ? '' : 'disabled'} title="${canGrow(10) ? 'Add ten copies' : OVER_BUDGET}">+10 copies</button>
+          </div>
+        </div>
+        <div class="scale-axis">
+          <div class="scale-axis-head"><b>Vertical · instance size</b><span>${selected.big ? `Large ×${LARGE_CAPACITY_X}` : 'Standard ×1'}</span></div>
+          <small>One bigger machine: ${LARGE_CAPACITY_X}× capacity for ${LARGE_COST_X}× cost per copy. Quick to apply, but still a single point of failure.</small>
+          <div class="scale-row">
+            <button type="button" data-a="std" class="scale-btn ${selected.big ? '' : 'on'}" title="${selected.big ? 'Switch back to standard size' : 'Already standard size'}">Standard</button>
+            <button type="button" data-a="large" class="scale-btn ${selected.big ? 'on' : ''}" ${selected.big || !this.game.canScale(selected, selected.k, 1) ? 'disabled' : ''} title="${selected.big ? 'Already large' : this.game.canScale(selected, selected.k, 1) ? `Large instance: ${LARGE_CAPACITY_X}× capacity, ${LARGE_COST_X}× cost` : OVER_BUDGET}">Large ×${LARGE_CAPACITY_X}</button>
+          </div>
+        </div>
+        <div class="scale-result"><span>Running <b>${scalingSummary(selected)}</b></span></div>`
       : '';
 
     const deleteButton =
@@ -1079,7 +1095,7 @@ export class GameUI {
         ${status.detail ? `<small>${status.detail}</small>` : ''}
       </div>
       <div class="insp-controls">
-        ${scaleButtons ? `<div class="scale-row">${scaleButtons}</div>` : ''}
+        ${scaleControls}
         <div class="action-row">${connectButton}${deleteButton}</div>
         ${fixButton ? `<div class="fix-row">${fixButton}</div>` : ''}
       </div>

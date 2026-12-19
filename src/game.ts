@@ -155,8 +155,10 @@ export function bootstrapGame(embed: boolean): void {
       return;
     }
     let updated = true;
-    if (action === '⬆') {
-      updated = game.trySetScale(node, node.k, node.big ? 0 : 1);
+    if (action === 'std') {
+      updated = game.trySetScale(node, node.k, 0);
+    } else if (action === 'large') {
+      updated = game.trySetScale(node, node.k, 1);
     } else if (action === '−') {
       updated = game.trySetScale(node, node.k - 1, node.big);
     } else if (action === '+') {

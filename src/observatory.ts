@@ -8,6 +8,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { LX, LY, TY, UN } from './constants.ts';
 import { NODE_BRAND, drawLogoContained, getLogoImage, onLogosLoaded, renderNodeSvg } from './logos.ts';
 import { accentForType, buildNodeHardware, type NodeRig } from './node-models.ts';
+import { scalingTag } from './scaling.ts';
 import { clamp, type Game } from './sim.ts';
 import type { NodeTypeId, SimEdge, SimNode } from './types.ts';
 import {
@@ -1398,7 +1399,8 @@ export class ObservatoryScene {
           subText = 'traffic source';
         }
       } else {
-        const prefix = node.big ? '4×v ' : node.k > 1 ? `${node.k}× ` : '';
+        const tag = scalingTag(node);
+        const prefix = tag ? `${tag} · ` : '';
         if (active && node.L > 0) {
           tone = healthTone(node.u, true);
           subText = `${prefix}${Math.round(clamp(node.u, 0, 9.99) * 100)}% · ${fmtRpsShort(node.L)}/s`;

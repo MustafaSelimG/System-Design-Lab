@@ -67,8 +67,8 @@ export const TY: Record<NodeTypeId, NodeTypeDef> = {
     goodWhen: ['Every request needs identity, validation or business rules.', 'The client must not reach data directly.'],
     badWhen: ['Copying a service that keeps session state in memory breaks routing.', 'More copies multiply downstream load unless the data path can absorb it.'],
     fixes: [
-      { title: 'Add a horizontal copy', why: 'Shares the same workload across multiple API instances.', action: 'add-copy' },
-      { title: 'Scale vertically', why: 'Increases one instance capacity quickly.', action: 'scale' },
+      { title: 'Scale out: add a copy', why: 'Horizontal: a second identical copy shares the load. Capacity and cost both grow per copy.', action: 'add-copy' },
+      { title: 'Scale up: large instance', why: 'Vertical: one bigger instance gives 4× capacity for 3.5× cost. Fast to apply, but still one machine.', action: 'scale' },
     ],
   },
   redis: {
@@ -165,9 +165,9 @@ export const ST: Stage[] = [
     hints: hints(
       'Compare the target with what a single runtime copy can answer. Which number is already too small?',
       'A fast capacity increase has a ceiling and keeps one failure point. A flexible increase adds parts to run. Compare both costs.',
-      'Use the inspector scale controls. Try the cheap single copy first, then compare it with more than one copy.'
+      'Open the inspector. Horizontal adds copies; Vertical switches one instance to Large. Try one standard copy first, then compare a second copy with one large instance.'
     ),
-    l: 'Vertical scaling is fast but has a ceiling and a single point of failure. Horizontal scaling adds flexibility.',
+    l: 'Scale up (vertical) is quick but capped by the largest machine and keeps one failure point. Scale out (horizontal) adds copies behind a balancer: more resilient, but each copy costs budget.',
   },
   {
     c: 'Read surge',

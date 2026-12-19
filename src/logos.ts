@@ -1,4 +1,5 @@
 import { TY } from './constants.ts';
+import { scalingTag } from './scaling.ts';
 import type { NodeTypeId, SimNode } from './types.ts';
 
 export interface LogoBrand {
@@ -232,7 +233,7 @@ export function drawNodeCard(canvas: HTMLCanvasElement, node: SimNode, selected:
   // Legible high-contrast capacity / scale subtitle
   const capLabel = formatCapShort(def.cap, node.k, node.big, def.sc);
   const sub = def.sc
-    ? `×${node.k}${node.big ? ' ⬆' : ''} · ${capLabel}${node.t === 'kafka' ? ` · q ${Math.round(node.q / 1000)}k` : ''}`
+    ? `${scalingTag(node) || '1 copy'} · ${capLabel}${node.t === 'kafka' ? ` · q ${Math.round(node.q / 1000)}k` : ''}`
     : node.t === 'client'
       ? 'entry point'
       : `fixed · ${capLabel}`;

@@ -46,7 +46,7 @@ const CAMPAIGN_BLUEPRINTS: CaseBlueprint[] = [
     patternName: 'Horizontal Runtime Scaling',
     summary: 'Add redundant API Service capacity so 3,500 RPS is handled without a single point of failure.',
     steps: [
-      s('api', 'Add API Service (×2)', 'Two API copies provide 6,000 RPS capacity and remove the single point of failure.', 'api', {
+      s('api', 'Add API Service (2 copies)', 'Two API copies provide 6,000 RPS capacity and remove the single point of failure.', 'api', {
         targetK: 2,
         wireFrom: ['client'],
         wireTo: ['db'],
@@ -58,7 +58,7 @@ const CAMPAIGN_BLUEPRINTS: CaseBlueprint[] = [
     patternName: 'Cache-Aside Read Offload',
     summary: 'Put Redis Cache on the read path so 80% of repeated reads bypass Postgres.',
     steps: [
-      s('api', 'Add API Service (×3)', 'Scales compute to 9,000 RPS to handle incoming request volume.', 'api', {
+      s('api', 'Add API Service (3 copies)', 'Scales compute to 9,000 RPS to handle incoming request volume.', 'api', {
         targetK: 3,
         wireFrom: ['client'],
         wireTo: ['db'],
@@ -74,7 +74,7 @@ const CAMPAIGN_BLUEPRINTS: CaseBlueprint[] = [
     patternName: 'Sharded Primary + Cache',
     summary: 'Combine API horizontal scaling, Redis caching, and sharded Postgres capacity.',
     steps: [
-      s('api', 'Scale API Service (×10)', 'Handles 30,000 RPS across stateless compute instances.', 'api', {
+      s('api', 'Scale API Service (10 copies)', 'Handles 30,000 RPS across stateless compute instances.', 'api', {
         targetK: 10,
         wireFrom: ['client'],
         wireTo: ['db'],
@@ -83,7 +83,7 @@ const CAMPAIGN_BLUEPRINTS: CaseBlueprint[] = [
         wireFrom: ['api'],
         wireTo: ['db'],
       }),
-      s('db', 'Shard Postgres (×3)', 'Increases database capacity to 12,000 RPS for writes and cache misses.', 'db', {
+      s('db', 'Shard Postgres (3 shards)', 'Increases database capacity to 12,000 RPS for writes and cache misses.', 'db', {
         targetK: 3,
       }),
     ],
@@ -97,7 +97,7 @@ const CAMPAIGN_BLUEPRINTS: CaseBlueprint[] = [
         wireFrom: ['client'],
         wireTo: ['api'],
       }),
-      s('api', 'Scale API Service (×5)', '5 copies provide 15,000 RPS capacity for legitimate users.', 'api', {
+      s('api', 'Scale API Service (5 copies)', '5 copies provide 15,000 RPS capacity for legitimate users.', 'api', {
         targetK: 5,
         wireFrom: ['rl'],
         wireTo: ['db'],
@@ -106,7 +106,7 @@ const CAMPAIGN_BLUEPRINTS: CaseBlueprint[] = [
         wireFrom: ['api'],
         wireTo: ['db'],
       }),
-      s('db', 'Scale Postgres (×2)', 'Handles writes and cache misses comfortably within budget.', 'db', {
+      s('db', 'Scale Postgres (2 copies)', 'Handles writes and cache misses comfortably within budget.', 'db', {
         targetK: 2,
       }),
     ],
@@ -116,7 +116,7 @@ const CAMPAIGN_BLUEPRINTS: CaseBlueprint[] = [
     patternName: 'Async Queue Spike Smoothing',
     summary: 'Buffer bursty write spikes in Kafka so Postgres processes writes at a steady rate.',
     steps: [
-      s('api', 'Scale API Service (×8)', 'Sustains 24,000 RPS during the 2× traffic spike.', 'api', {
+      s('api', 'Scale API Service (8 copies)', 'Sustains 24,000 RPS during the 2× traffic spike.', 'api', {
         targetK: 8,
         wireFrom: ['client'],
         wireTo: ['db'],
@@ -129,7 +129,7 @@ const CAMPAIGN_BLUEPRINTS: CaseBlueprint[] = [
         wireFrom: ['api'],
         wireTo: ['db'],
       }),
-      s('db', 'Scale Postgres (×3)', 'Drains queued writes and cache misses before backlog fills.', 'db', {
+      s('db', 'Scale Postgres (3 copies)', 'Drains queued writes and cache misses before backlog fills.', 'db', {
         targetK: 3,
       }),
     ],
@@ -139,7 +139,7 @@ const CAMPAIGN_BLUEPRINTS: CaseBlueprint[] = [
     patternName: 'Consistent Hash Key Distribution',
     summary: 'Place Consistent Hash in front of Postgres shards to eliminate hot-shard skew.',
     steps: [
-      s('api', 'Scale API Service (×10)', 'Handles 30,000 RPS across stateless compute instances.', 'api', {
+      s('api', 'Scale API Service (10 copies)', 'Handles 30,000 RPS across stateless compute instances.', 'api', {
         targetK: 10,
         wireFrom: ['client'],
       }),
@@ -151,7 +151,7 @@ const CAMPAIGN_BLUEPRINTS: CaseBlueprint[] = [
         wireFrom: ['api', 'redis'],
         wireTo: ['db'],
       }),
-      s('db', 'Shard Postgres (×3)', 'Provides balanced write & miss capacity across 3 shards.', 'db', {
+      s('db', 'Shard Postgres (3 shards)', 'Provides balanced write & miss capacity across 3 shards.', 'db', {
         targetK: 3,
       }),
     ],
@@ -161,7 +161,7 @@ const CAMPAIGN_BLUEPRINTS: CaseBlueprint[] = [
     patternName: 'Circuit Breaker Protection',
     summary: 'Insert a Circuit Breaker to fail fast with fallback when Postgres slows periodically.',
     steps: [
-      s('api', 'Scale API Service (×6)', 'Provides 18,000 RPS capacity without waiting on stalled DB calls.', 'api', {
+      s('api', 'Scale API Service (6 copies)', 'Provides 18,000 RPS capacity without waiting on stalled DB calls.', 'api', {
         targetK: 6,
         wireFrom: ['client'],
       }),
@@ -169,7 +169,7 @@ const CAMPAIGN_BLUEPRINTS: CaseBlueprint[] = [
         wireFrom: ['api'],
         wireTo: ['db'],
       }),
-      s('db', 'Scale Postgres (×2)', 'Recovers immediately once the degradation window ends.', 'db', {
+      s('db', 'Scale Postgres (2 copies)', 'Recovers immediately once the degradation window ends.', 'db', {
         targetK: 2,
       }),
     ],
@@ -187,22 +187,22 @@ const CAMPAIGN_BLUEPRINTS: CaseBlueprint[] = [
         wireFrom: ['cdn'],
         wireTo: ['api'],
       }),
-      s('api', 'Scale API Service (×50, 4×⬆)', 'Provides 600,000 RPS compute capacity for dynamic requests.', 'api', {
+      s('api', 'Scale API Service (50 copies, large)', 'Provides 600,000 RPS compute capacity for dynamic requests.', 'api', {
         targetK: 50,
         targetBig: 1,
         wireFrom: ['rl'],
       }),
-      s('redis', 'Scale Redis Cache (×10)', 'Handles 500,000 RPS of read traffic in memory.', 'redis', {
+      s('redis', 'Scale Redis Cache (10 copies)', 'Handles 500,000 RPS of read traffic in memory.', 'redis', {
         targetK: 10,
         wireFrom: ['api'],
         wireTo: ['db'],
       }),
-      s('kafka', 'Scale Kafka Queue (×10)', 'Smooths high-throughput write ingestion asynchronously.', 'kafka', {
+      s('kafka', 'Scale Kafka Queue (10 instances)', 'Smooths high-throughput write ingestion asynchronously.', 'kafka', {
         targetK: 10,
         wireFrom: ['api'],
         wireTo: ['db'],
       }),
-      s('db', 'Scale Postgres (×10, 4×⬆)', 'Sustains 160,000 RPS for durable writes and cache misses.', 'db', {
+      s('db', 'Scale Postgres (10 copies, large)', 'Sustains 160,000 RPS for durable writes and cache misses.', 'db', {
         targetK: 10,
         targetBig: 1,
       }),
@@ -230,12 +230,12 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['client'],
         wireTo: ['api'],
       }),
-      s('api', 'Scale API Service (×10)', 'Ten stateless copies handle 30,000 RPS reliably.', 'api', {
+      s('api', 'Scale API Service (10 copies)', 'Ten stateless copies handle 30,000 RPS reliably.', 'api', {
         targetK: 10,
         wireFrom: ['lb'],
         wireTo: ['db'],
       }),
-      s('db', 'Scale Postgres (×2, 4×⬆)', 'Upgrades data tier capacity to match 30,000 RPS demand.', 'db', {
+      s('db', 'Scale Postgres (2 copies, large)', 'Upgrades data tier capacity to match 30,000 RPS demand.', 'db', {
         targetK: 2,
         targetBig: 1,
       }),
@@ -249,7 +249,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['client'],
         wireTo: ['api'],
       }),
-      s('api', 'Scale API Service (×14)', 'Provides 42,000 RPS stateless compute with failover headroom.', 'api', {
+      s('api', 'Scale API Service (14 copies)', 'Provides 42,000 RPS stateless compute with failover headroom.', 'api', {
         targetK: 14,
         wireFrom: ['lb'],
         wireTo: ['db'],
@@ -258,11 +258,11 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['api'],
         wireTo: ['db', 'rep'],
       }),
-      s('rep', 'Add Read Replica (×2)', 'Adds redundant read capacity for cache misses.', 'rep', {
+      s('rep', 'Add Read Replica (2 replicas)', 'Adds redundant read capacity for cache misses.', 'rep', {
         targetK: 2,
         wireFrom: ['redis'],
       }),
-      s('db', 'Scale Postgres (×2)', 'Maintains write capacity with safety margin.', 'db', {
+      s('db', 'Scale Postgres (2 copies)', 'Maintains write capacity with safety margin.', 'db', {
         targetK: 2,
       }),
     ],
@@ -275,7 +275,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['client'],
         wireTo: ['api'],
       }),
-      s('api', 'Scale API Service (×17)', 'Carries 51,000 RPS compute load.', 'api', {
+      s('api', 'Scale API Service (17 copies)', 'Carries 51,000 RPS compute load.', 'api', {
         targetK: 17,
         wireFrom: ['lb'],
         wireTo: ['db'],
@@ -284,7 +284,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['api'],
         wireTo: ['db'],
       }),
-      s('db', 'Scale Postgres (×4)', 'Handles remaining 20% cache misses and 10% writes.', 'db', {
+      s('db', 'Scale Postgres (4 copies)', 'Handles remaining 20% cache misses and 10% writes.', 'db', {
         targetK: 4,
       }),
     ],
@@ -297,16 +297,16 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['client'],
         wireTo: ['api'],
       }),
-      s('api', 'Scale API Service (×20)', 'Handles 60,000 RPS application traffic.', 'api', {
+      s('api', 'Scale API Service (20 copies)', 'Handles 60,000 RPS application traffic.', 'api', {
         targetK: 20,
         wireFrom: ['lb'],
         wireTo: ['db', 'rep'],
       }),
-      s('rep', 'Scale Read Replica (×8)', 'Absorbs half of the 54,000 read RPS independently of primary.', 'rep', {
+      s('rep', 'Scale Read Replica (8 replicas)', 'Absorbs half of the 54,000 read RPS independently of primary.', 'rep', {
         targetK: 8,
         wireFrom: ['api'],
       }),
-      s('db', 'Scale Postgres (×9)', 'Handles primary writes plus remaining read split.', 'db', {
+      s('db', 'Scale Postgres (9 copies)', 'Handles primary writes plus remaining read split.', 'db', {
         targetK: 9,
       }),
     ],
@@ -319,17 +319,17 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['client'],
         wireTo: ['api'],
       }),
-      s('api', 'Scale API Service (×7)', 'Sustains 21,000 RPS on the request path.', 'api', {
+      s('api', 'Scale API Service (7 copies)', 'Sustains 21,000 RPS on the request path.', 'api', {
         targetK: 7,
         wireFrom: ['lb'],
         wireTo: ['db'],
       }),
-      s('kafka', 'Add Kafka Queue (×2)', 'Decouples 16,000 RPS of slow write jobs from the request path.', 'kafka', {
+      s('kafka', 'Add Kafka Queue (2 instances)', 'Decouples 16,000 RPS of slow write jobs from the request path.', 'kafka', {
         targetK: 2,
         wireFrom: ['api'],
         wireTo: ['db'],
       }),
-      s('db', 'Scale Postgres (×5)', 'Processes drained background jobs and reads steadily.', 'db', {
+      s('db', 'Scale Postgres (5 copies)', 'Processes drained background jobs and reads steadily.', 'db', {
         targetK: 5,
       }),
     ],
@@ -342,17 +342,17 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['client'],
         wireTo: ['api'],
       }),
-      s('api', 'Scale API Service (×10)', 'Handles 30,000 RPS ingress.', 'api', {
+      s('api', 'Scale API Service (10 copies)', 'Handles 30,000 RPS ingress.', 'api', {
         targetK: 10,
         wireFrom: ['lb'],
         wireTo: ['db'],
       }),
-      s('kafka', 'Scale Kafka Queue (×3)', 'Provides 24,000 RPS queue throughput with zero unbounded backlog.', 'kafka', {
+      s('kafka', 'Scale Kafka Queue (3 instances)', 'Provides 24,000 RPS queue throughput with zero unbounded backlog.', 'kafka', {
         targetK: 3,
         wireFrom: ['api'],
         wireTo: ['db'],
       }),
-      s('db', 'Scale Postgres (×8)', 'Ensures consumers drain the queue faster than jobs arrive.', 'db', {
+      s('db', 'Scale Postgres (8 copies)', 'Ensures consumers drain the queue faster than jobs arrive.', 'db', {
         targetK: 8,
       }),
     ],
@@ -369,7 +369,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['rl'],
         wireTo: ['api'],
       }),
-      s('api', 'Scale API Service (×17)', 'Carries 50,000 RPS application logic.', 'api', {
+      s('api', 'Scale API Service (17 copies)', 'Carries 50,000 RPS application logic.', 'api', {
         targetK: 17,
         wireFrom: ['lb'],
         wireTo: ['db'],
@@ -378,7 +378,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['api'],
         wireTo: ['db'],
       }),
-      s('db', 'Scale Postgres (×5)', 'Stores durable state for misses and writes.', 'db', {
+      s('db', 'Scale Postgres (5 copies)', 'Stores durable state for misses and writes.', 'db', {
         targetK: 5,
       }),
     ],
@@ -387,7 +387,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
     patternName: 'Read-Optimized Cache + Async Analytics',
     summary: 'Serve 95% short-link redirects from Redis and log click analytics via Kafka.',
     steps: [
-      s('api', 'Scale API Service (×7)', 'Handles 21,000 RPS redirect & link creation calls.', 'api', {
+      s('api', 'Scale API Service (7 copies)', 'Handles 21,000 RPS redirect & link creation calls.', 'api', {
         targetK: 7,
         wireFrom: ['client'],
         wireTo: ['db'],
@@ -400,7 +400,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['api'],
         wireTo: ['db'],
       }),
-      s('db', 'Scale Postgres (×2)', 'Stores canonical short-code mappings and aggregated analytics.', 'db', {
+      s('db', 'Scale Postgres (2 copies)', 'Stores canonical short-code mappings and aggregated analytics.', 'db', {
         targetK: 2,
       }),
     ],
@@ -409,7 +409,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
     patternName: 'Query Cache-Aside',
     summary: 'Place Redis in front of Postgres to absorb 80% of the 92% repeated queries.',
     steps: [
-      s('api', 'Scale API Service (×5)', 'Handles 15,000 RPS across stateless compute nodes.', 'api', {
+      s('api', 'Scale API Service (5 copies)', 'Handles 15,000 RPS across stateless compute nodes.', 'api', {
         targetK: 5,
         wireFrom: ['client'],
         wireTo: ['db'],
@@ -418,7 +418,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['api'],
         wireTo: ['db'],
       }),
-      s('db', 'Scale Postgres (×1)', 'Single primary comfortably handles misses and 8% writes.', 'db', {
+      s('db', 'Scale Postgres (1 copy)', 'Single primary comfortably handles misses and 8% writes.', 'db', {
         targetK: 1,
       }),
     ],
@@ -427,7 +427,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
     patternName: 'Fan-out Queue + Timeline Cache',
     summary: 'Precompute timelines via Kafka workers and serve feed reads from Redis.',
     steps: [
-      s('api', 'Scale API Service (×17)', 'Carries 50,000 RPS of feed reads and post writes.', 'api', {
+      s('api', 'Scale API Service (17 copies)', 'Carries 50,000 RPS of feed reads and post writes.', 'api', {
         targetK: 17,
         wireFrom: ['client'],
         wireTo: ['db'],
@@ -440,7 +440,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['api'],
         wireTo: ['db'],
       }),
-      s('db', 'Scale Postgres (×4)', 'Persists posts, graph edges, and timeline misses.', 'db', {
+      s('db', 'Scale Postgres (4 copies)', 'Persists posts, graph edges, and timeline misses.', 'db', {
         targetK: 4,
       }),
     ],
@@ -453,12 +453,12 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['client'],
         wireTo: ['api'],
       }),
-      s('api', 'Scale API Service (×20)', 'Handles 60,000 RPS read/write load.', 'api', {
+      s('api', 'Scale API Service (20 copies)', 'Handles 60,000 RPS read/write load.', 'api', {
         targetK: 20,
         wireFrom: ['lb'],
         wireTo: ['db'],
       }),
-      s('redis', 'Add Redis Cache (×2)', 'Caches prebuilt timelines in memory.', 'redis', {
+      s('redis', 'Add Redis Cache (2 copies)', 'Caches prebuilt timelines in memory.', 'redis', {
         targetK: 2,
         wireFrom: ['api'],
         wireTo: ['db'],
@@ -467,7 +467,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['api'],
         wireTo: ['db'],
       }),
-      s('db', 'Scale Postgres (×5)', 'Handles durable posts and cache misses.', 'db', {
+      s('db', 'Scale Postgres (5 copies)', 'Handles durable posts and cache misses.', 'db', {
         targetK: 5,
       }),
     ],
@@ -480,7 +480,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['client'],
         wireTo: ['api'],
       }),
-      s('api', 'Scale API Service (×17)', 'Handles 2× chat spikes (50,000 peak RPS) efficiently.', 'api', {
+      s('api', 'Scale API Service (17 copies)', 'Handles 2× chat spikes (50,000 peak RPS) efficiently.', 'api', {
         targetK: 17,
         wireFrom: ['lb'],
         wireTo: ['db'],
@@ -489,12 +489,12 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['api'],
         wireTo: ['db'],
       }),
-      s('kafka', 'Scale Kafka Queue (×3)', 'Buffers bursty message delivery off the API thread.', 'kafka', {
+      s('kafka', 'Scale Kafka Queue (3 instances)', 'Buffers bursty message delivery off the API thread.', 'kafka', {
         targetK: 3,
         wireFrom: ['api'],
         wireTo: ['db'],
       }),
-      s('db', 'Scale Postgres (×2, 4×⬆)', 'Persists chat message history reliably.', 'db', {
+      s('db', 'Scale Postgres (2 copies, large)', 'Persists chat message history reliably.', 'db', {
         targetK: 2,
         targetBig: 1,
       }),
@@ -512,17 +512,17 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['cdn'],
         wireTo: ['api'],
       }),
-      s('api', 'Scale API Service (×5)', 'Handles 15,000 RPS metadata and upload initiation.', 'api', {
+      s('api', 'Scale API Service (5 copies)', 'Handles 15,000 RPS metadata and upload initiation.', 'api', {
         targetK: 5,
         wireFrom: ['lb'],
         wireTo: ['db'],
       }),
-      s('kafka', 'Scale Kafka Queue (×2)', 'Queues heavy video transcoding jobs asynchronously.', 'kafka', {
+      s('kafka', 'Scale Kafka Queue (2 instances)', 'Queues heavy video transcoding jobs asynchronously.', 'kafka', {
         targetK: 2,
         wireFrom: ['api'],
         wireTo: ['db'],
       }),
-      s('db', 'Scale Postgres (×4)', 'Stores video metadata and job state.', 'db', {
+      s('db', 'Scale Postgres (4 copies)', 'Stores video metadata and job state.', 'db', {
         targetK: 4,
       }),
     ],
@@ -539,21 +539,21 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['cdn'],
         wireTo: ['api'],
       }),
-      s('api', 'Scale API Service (×34)', 'Provides 102,000 RPS global compute capacity.', 'api', {
+      s('api', 'Scale API Service (34 copies)', 'Provides 102,000 RPS global compute capacity.', 'api', {
         targetK: 34,
         wireFrom: ['lb'],
         wireTo: ['db'],
       }),
-      s('redis', 'Scale Redis Cache (×2)', 'Serves regional hot reads in memory.', 'redis', {
+      s('redis', 'Scale Redis Cache (2 copies)', 'Serves regional hot reads in memory.', 'redis', {
         targetK: 2,
         wireFrom: ['api'],
         wireTo: ['db', 'rep'],
       }),
-      s('rep', 'Scale Read Replica (×4)', 'Provides local read replicas for global cache misses.', 'rep', {
+      s('rep', 'Scale Read Replica (4 replicas)', 'Provides local read replicas for global cache misses.', 'rep', {
         targetK: 4,
         wireFrom: ['redis'],
       }),
-      s('db', 'Scale Postgres (×5)', 'Maintains global primary write truth and miss fallback.', 'db', {
+      s('db', 'Scale Postgres (5 copies)', 'Maintains global primary write truth and miss fallback.', 'db', {
         targetK: 5,
       }),
     ],
@@ -566,7 +566,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['client'],
         wireTo: ['api'],
       }),
-      s('api', 'Scale API Service (×14)', 'Handles 40,000 RPS of location & dispatch calls.', 'api', {
+      s('api', 'Scale API Service (14 copies)', 'Handles 40,000 RPS of location & dispatch calls.', 'api', {
         targetK: 14,
         wireFrom: ['lb'],
       }),
@@ -578,7 +578,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['api', 'redis'],
         wireTo: ['db'],
       }),
-      s('db', 'Shard Postgres (×4)', 'Absorbs location writes and match queries across shards.', 'db', {
+      s('db', 'Shard Postgres (4 shards)', 'Absorbs location writes and match queries across shards.', 'db', {
         targetK: 4,
       }),
     ],
@@ -591,7 +591,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['client'],
         wireTo: ['api'],
       }),
-      s('api', 'Scale API Service (×10)', 'Sustains 2.5× spike (30,000 RPS) during provider stalls.', 'api', {
+      s('api', 'Scale API Service (10 copies)', 'Sustains 2.5× spike (30,000 RPS) during provider stalls.', 'api', {
         targetK: 10,
         wireFrom: ['lb'],
       }),
@@ -599,7 +599,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['api'],
         wireTo: ['cb'],
       }),
-      s('kafka', 'Scale Kafka Queue (×2)', 'Buffers idempotent payment retries without double-charging.', 'kafka', {
+      s('kafka', 'Scale Kafka Queue (2 instances)', 'Buffers idempotent payment retries without double-charging.', 'kafka', {
         targetK: 2,
         wireFrom: ['api'],
         wireTo: ['cb'],
@@ -608,7 +608,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['redis', 'kafka'],
         wireTo: ['db'],
       }),
-      s('db', 'Scale Postgres (×5)', 'Commits ledger rows safely once per idempotency key.', 'db', {
+      s('db', 'Scale Postgres (5 copies)', 'Commits ledger rows safely once per idempotency key.', 'db', {
         targetK: 5,
       }),
     ],
@@ -621,17 +621,17 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['client'],
         wireTo: ['api'],
       }),
-      s('api', 'Scale API Service (×7)', 'Handles 20,000 RPS ingest without blocking.', 'api', {
+      s('api', 'Scale API Service (7 copies)', 'Handles 20,000 RPS ingest without blocking.', 'api', {
         targetK: 7,
         wireFrom: ['lb'],
         wireTo: ['db'],
       }),
-      s('kafka', 'Scale Kafka Queue (×2)', 'Decouples telemetry writes from request latency.', 'kafka', {
+      s('kafka', 'Scale Kafka Queue (2 instances)', 'Decouples telemetry writes from request latency.', 'kafka', {
         targetK: 2,
         wireFrom: ['api'],
         wireTo: ['db'],
       }),
-      s('db', 'Scale Postgres (×5)', 'Persists sampled metrics and logs cleanly.', 'db', {
+      s('db', 'Scale Postgres (5 copies)', 'Persists sampled metrics and logs cleanly.', 'db', {
         targetK: 5,
       }),
     ],
@@ -640,7 +640,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
     patternName: 'Async Crawl Queue + Dedup Cache',
     summary: 'Queue discovered URLs in Kafka and deduplicate seen URLs in Redis.',
     steps: [
-      s('api', 'Scale API Service (×9)', 'Handles 25,000 RPS crawl coordination.', 'api', {
+      s('api', 'Scale API Service (9 copies)', 'Handles 25,000 RPS crawl coordination.', 'api', {
         targetK: 9,
         wireFrom: ['client'],
         wireTo: ['db'],
@@ -649,12 +649,12 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['api'],
         wireTo: ['db'],
       }),
-      s('kafka', 'Scale Kafka Queue (×3)', 'Buffers crawl frontier jobs off the request path.', 'kafka', {
+      s('kafka', 'Scale Kafka Queue (3 instances)', 'Buffers crawl frontier jobs off the request path.', 'kafka', {
         targetK: 3,
         wireFrom: ['api'],
         wireTo: ['db'],
       }),
-      s('db', 'Scale Postgres (×6)', 'Stores crawled page index and link graph.', 'db', {
+      s('db', 'Scale Postgres (6 copies)', 'Stores crawled page index and link graph.', 'db', {
         targetK: 6,
       }),
     ],
@@ -667,7 +667,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['client'],
         wireTo: ['api'],
       }),
-      s('api', 'Scale API Service (×12)', 'Handles 36,000 RPS query parsing and ranking.', 'api', {
+      s('api', 'Scale API Service (12 copies)', 'Handles 36,000 RPS query parsing and ranking.', 'api', {
         targetK: 12,
         wireFrom: ['lb'],
         wireTo: ['db'],
@@ -676,7 +676,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['api'],
         wireTo: ['db'],
       }),
-      s('db', 'Scale Postgres (×3)', 'Serves uncached index lookups and document updates.', 'db', {
+      s('db', 'Scale Postgres (3 copies)', 'Serves uncached index lookups and document updates.', 'db', {
         targetK: 3,
       }),
     ],
@@ -685,7 +685,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
     patternName: 'Batch Event Queue + Ranking Cache',
     summary: 'Stream sales events through Kafka and serve precomputed category rankings from Redis.',
     steps: [
-      s('api', 'Scale API Service (×10)', 'Carries 30,000 RPS storefront & rank traffic.', 'api', {
+      s('api', 'Scale API Service (10 copies)', 'Carries 30,000 RPS storefront & rank traffic.', 'api', {
         targetK: 10,
         wireFrom: ['client'],
         wireTo: ['db'],
@@ -698,7 +698,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['api'],
         wireTo: ['db'],
       }),
-      s('db', 'Scale Postgres (×3)', 'Stores canonical order records and batch snapshots.', 'db', {
+      s('db', 'Scale Postgres (3 copies)', 'Stores canonical order records and batch snapshots.', 'db', {
         targetK: 3,
       }),
     ],
@@ -707,7 +707,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
     patternName: 'Hot-Path Cache + Graph Replicas',
     summary: 'Cache frequent friendship paths in Redis and offload traversals to Read Replicas.',
     steps: [
-      s('api', 'Scale API Service (×14)', 'Handles 40,000 RPS graph lookups.', 'api', {
+      s('api', 'Scale API Service (14 copies)', 'Handles 40,000 RPS graph lookups.', 'api', {
         targetK: 14,
         wireFrom: ['client'],
         wireTo: ['db'],
@@ -716,11 +716,11 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['api'],
         wireTo: ['db', 'rep'],
       }),
-      s('rep', 'Scale Read Replica (×2)', 'Handles read-heavy graph traversal misses.', 'rep', {
+      s('rep', 'Scale Read Replica (2 replicas)', 'Handles read-heavy graph traversal misses.', 'rep', {
         targetK: 2,
         wireFrom: ['redis'],
       }),
-      s('db', 'Scale Postgres (×2)', 'Stores canonical social edges and updates.', 'db', {
+      s('db', 'Scale Postgres (2 copies)', 'Stores canonical social edges and updates.', 'db', {
         targetK: 2,
       }),
     ],
@@ -733,7 +733,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['client'],
         wireTo: ['api'],
       }),
-      s('api', 'Scale API Service (×14)', 'Handles 42,000 RPS single-hop lookups.', 'api', {
+      s('api', 'Scale API Service (14 copies)', 'Handles 42,000 RPS single-hop lookups.', 'api', {
         targetK: 14,
         wireFrom: ['lb'],
       }),
@@ -749,7 +749,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['cb'],
         wireTo: ['db'],
       }),
-      s('db', 'Scale Postgres (×3)', 'Persists partitioned key-value state.', 'db', {
+      s('db', 'Scale Postgres (3 copies)', 'Persists partitioned key-value state.', 'db', {
         targetK: 3,
       }),
     ],
@@ -766,21 +766,21 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['cdn'],
         wireTo: ['api'],
       }),
-      s('api', 'Scale API Service (×34)', 'Provides 102,000 RPS application capacity.', 'api', {
+      s('api', 'Scale API Service (34 copies)', 'Provides 102,000 RPS application capacity.', 'api', {
         targetK: 34,
         wireFrom: ['lb'],
         wireTo: ['db'],
       }),
-      s('redis', 'Scale Redis Cache (×2)', 'Absorbs 80% of 90,000 read RPS.', 'redis', {
+      s('redis', 'Scale Redis Cache (2 copies)', 'Absorbs 80% of 90,000 read RPS.', 'redis', {
         targetK: 2,
         wireFrom: ['api'],
         wireTo: ['db', 'rep'],
       }),
-      s('rep', 'Scale Read Replica (×4)', 'Shares cache misses alongside primary.', 'rep', {
+      s('rep', 'Scale Read Replica (4 replicas)', 'Shares cache misses alongside primary.', 'rep', {
         targetK: 4,
         wireFrom: ['redis'],
       }),
-      s('db', 'Scale Postgres (×5)', 'Handles writes and half of cache misses.', 'db', {
+      s('db', 'Scale Postgres (5 copies)', 'Handles writes and half of cache misses.', 'db', {
         targetK: 5,
       }),
     ],
@@ -789,7 +789,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
     patternName: 'Idempotent Financial Ingestion',
     summary: 'Move bank extraction onto Kafka and cache category insights in Redis.',
     steps: [
-      s('api', 'Scale API Service (×4)', 'Handles 12,000 RPS account & dashboard calls.', 'api', {
+      s('api', 'Scale API Service (4 copies)', 'Handles 12,000 RPS account & dashboard calls.', 'api', {
         targetK: 4,
         wireFrom: ['client'],
         wireTo: ['db'],
@@ -802,7 +802,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['api'],
         wireTo: ['db'],
       }),
-      s('db', 'Scale Postgres (×3)', 'Commits financial ledger entries safely.', 'db', {
+      s('db', 'Scale Postgres (3 copies)', 'Commits financial ledger entries safely.', 'db', {
         targetK: 3,
       }),
     ],
@@ -815,7 +815,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['client'],
         wireTo: ['api'],
       }),
-      s('api', 'Scale API Service (×8)', 'Right-sized to handle the remaining 22,000 origin RPS.', 'api', {
+      s('api', 'Scale API Service (8 copies)', 'Right-sized to handle the remaining 22,000 origin RPS.', 'api', {
         targetK: 8,
         wireFrom: ['cdn'],
         wireTo: ['db'],
@@ -824,7 +824,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['api'],
         wireTo: ['db'],
       }),
-      s('db', 'Scale Postgres (×2)', 'Sufficient for writes and cache misses under the 3,000 cap.', 'db', {
+      s('db', 'Scale Postgres (2 copies)', 'Sufficient for writes and cache misses under the 3,000 cap.', 'db', {
         targetK: 2,
       }),
     ],
@@ -837,7 +837,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['client'],
         wireTo: ['api'],
       }),
-      s('api', 'Add API Service (×1)', 'Single API copy (3,000 RPS) handles the clean traffic within 600 budget.', 'api', {
+      s('api', 'Add API Service (1 copy)', 'Single API copy (3,000 RPS) handles the clean traffic within 600 budget.', 'api', {
         targetK: 1,
         wireFrom: ['rl'],
         wireTo: ['db'],
@@ -852,7 +852,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['client'],
         wireTo: ['api'],
       }),
-      s('api', 'Scale API Service (×6)', 'Sustains 16,000 peak RPS during 2× ticket drops.', 'api', {
+      s('api', 'Scale API Service (6 copies)', 'Sustains 16,000 peak RPS during 2× ticket drops.', 'api', {
         targetK: 6,
         wireFrom: ['lb'],
         wireTo: ['db'],
@@ -861,7 +861,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['api'],
         wireTo: ['db'],
       }),
-      s('db', 'Scale Postgres (×3)', 'Handles durable seat holds and purchases during spikes.', 'db', {
+      s('db', 'Scale Postgres (3 copies)', 'Handles durable seat holds and purchases during spikes.', 'db', {
         targetK: 3,
       }),
     ],
@@ -874,7 +874,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['client'],
         wireTo: ['api'],
       }),
-      s('api', 'Scale API Service (×4)', 'Handles 12,000 RPS order validation and routing.', 'api', {
+      s('api', 'Scale API Service (4 copies)', 'Handles 12,000 RPS order validation and routing.', 'api', {
         targetK: 4,
         wireFrom: ['lb'],
       }),
@@ -882,7 +882,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['api'],
         wireTo: ['db'],
       }),
-      s('db', 'Shard Postgres (×3)', 'Provides 12,000 RPS durable write throughput without skew.', 'db', {
+      s('db', 'Shard Postgres (3 shards)', 'Provides 12,000 RPS durable write throughput without skew.', 'db', {
         targetK: 3,
       }),
     ],
@@ -895,7 +895,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['client'],
         wireTo: ['api'],
       }),
-      s('api', 'Scale API Service (×2)', 'Handles remaining metadata & delta sync requests.', 'api', {
+      s('api', 'Scale API Service (2 copies)', 'Handles remaining metadata & delta sync requests.', 'api', {
         targetK: 2,
         wireFrom: ['cdn'],
         wireTo: ['db'],

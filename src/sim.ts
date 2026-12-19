@@ -298,6 +298,15 @@ export class Game {
     return true;
   }
 
+  /** Whether trySetScale(n, k, big) would succeed, without changing anything. */
+  canScale(n: SimNode, k: number, big: 0 | 1): boolean {
+    if (!this.N.includes(n) || !TY[n.t].sc) return false;
+    const nextK = Math.round(clamp(k, 1, 60));
+    const nextCost = TY[n.t].cost * nextK * (big ? 3.5 : 1);
+    const projectedCost = this.totalCost() - this.costOf(n) + nextCost;
+    return this.godMode || projectedCost <= this.S.B;
+  }
+
   trySetScale(n: SimNode, k: number, big: 0 | 1): boolean {
     if (!this.N.includes(n) || !TY[n.t].sc) return false;
     const nextK = Math.round(clamp(k, 1, 60));
