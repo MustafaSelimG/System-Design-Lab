@@ -1,0 +1,457 @@
+/*
+ * Liquid Glass design system
+ * ----------------------------------------------------------------------------
+ * Layered on top of style.css. Everything here is CSS-only (plus a tiny pointer
+ * helper in liquid-glass.ts) so it degrades to solid surfaces when
+ * backdrop-filter is unavailable or motion is reduced.
+ *
+ * Layers:  ambient aurora  ->  glass surfaces  ->  content
+ * Motion:  one spring curve for entrances and presses, one ease for drift.
+ */
+
+:root {
+  --lg-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --lg-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --lg-blur: 22px;
+  --lg-radius: 16px;
+  --lg-radius-sm: 11px;
+}
+
+[data-theme='dark'] {
+  --lg-fill: rgba(16, 22, 38, 0.5);
+  --lg-top: rgba(255, 255, 255, 0.085);
+  --lg-bottom: rgba(255, 255, 255, 0.015);
+  --lg-sheen: rgba(255, 255, 255, 0.16);
+  --lg-edge: rgba(255, 255, 255, 0.13);
+  --lg-inset: rgba(255, 255, 255, 0.22);
+  --lg-drop: rgba(2, 6, 16, 0.6);
+  --lg-solid: #161d2e;
+  --lg-aurora-a: rgba(56, 189, 248, 0.2);
+  --lg-aurora-b: rgba(139, 92, 246, 0.2);
+  --lg-aurora-c: rgba(240, 128, 87, 0.14);
+  --surface: rgba(20, 27, 44, 0.55);
+  --surface-2: rgba(32, 41, 64, 0.62);
+  --surface-muted: rgba(18, 24, 40, 0.45);
+  --border: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.2);
+  --shadow-sm: 0 6px 16px -8px rgba(0, 0, 0, 0.6);
+  --shadow-md: 0 18px 40px -18px rgba(0, 0, 0, 0.65);
+  --shadow-lg: 0 30px 60px -24px rgba(0, 0, 0, 0.75);
+}
+
+[data-theme='light'] {
+  --lg-fill: rgba(255, 255, 255, 0.74);
+  --lg-top: rgba(255, 255, 255, 0.7);
+  --lg-bottom: rgba(255, 255, 255, 0.3);
+  --lg-sheen: rgba(255, 255, 255, 0.9);
+  --lg-edge: rgba(255, 255, 255, 0.8);
+  --lg-inset: rgba(255, 255, 255, 0.95);
+  --lg-drop: rgba(60, 70, 110, 0.22);
+  --lg-solid: #fbfaf7;
+  --lg-aurora-a: rgba(56, 189, 248, 0.28);
+  --lg-aurora-b: rgba(167, 139, 250, 0.24);
+  --lg-aurora-c: rgba(240, 128, 87, 0.2);
+  --surface: rgba(255, 255, 255, 0.62);
+  --surface-2: rgba(255, 255, 255, 0.82);
+  --surface-muted: rgba(240, 240, 245, 0.6);
+  --border: rgba(60, 70, 110, 0.12);
+  --border-strong: rgba(60, 70, 110, 0.22);
+  --shadow-sm: 0 6px 16px -8px rgba(60, 70, 110, 0.2);
+  --shadow-md: 0 18px 40px -18px rgba(60, 70, 110, 0.28);
+  --shadow-lg: 0 30px 60px -24px rgba(60, 70, 110, 0.35);
+}
+
+/* The 3D stage is always a night scene, so its overlays stay dark glass in both themes. */
+.canvas-stage {
+  --lg-fill: rgba(9, 16, 35, 0.56);
+  --lg-top: rgba(255, 255, 255, 0.08);
+  --lg-bottom: rgba(255, 255, 255, 0.01);
+  --lg-sheen: rgba(255, 255, 255, 0.14);
+  --lg-edge: rgba(150, 190, 255, 0.2);
+  --lg-inset: rgba(255, 255, 255, 0.18);
+  --lg-drop: rgba(2, 6, 16, 0.6);
+}
+
+/* ---- Ambient aurora ------------------------------------------------------ */
+
+body {
+  isolation: isolate;
+  background:
+    radial-gradient(900px 600px at 12% -10%, var(--lg-aurora-a), transparent 60%),
+    radial-gradient(800px 560px at 100% 0%, var(--lg-aurora-b), transparent 60%),
+    var(--bg);
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: -25%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(38% 34% at 22% 30%, var(--lg-aurora-a), transparent 70%),
+    radial-gradient(34% 30% at 78% 22%, var(--lg-aurora-b), transparent 70%),
+    radial-gradient(42% 38% at 62% 92%, var(--lg-aurora-c), transparent 70%);
+  animation: lg-drift 28s var(--lg-ease) infinite alternate;
+  will-change: transform;
+}
+
+.studio-shell {
+  background: transparent;
+}
+
+/* ---- Glass surfaces ------------------------------------------------------ */
+
+.studio-bar,
+.dock-left,
+.dock-right,
+.kpi-pill,
+.canvas-stage .kpi-pill,
+.spark-card,
+.canvas-stage .spark-card,
+.canvas-legend,
+.canvas-stage .canvas-legend,
+.zoom-pill,
+.canvas-stage .zoom-pill,
+.cable-pill,
+.flow-panel,
+.modal-card,
+.toast,
+.hint-card,
+.wire-tips,
+.section-block,
+.flow-pill,
+.case-picker-btn,
+.seg-toggle,
+.panel-tabs,
+.pal-item,
+.sol-step,
+.lab-pane,
+.lab-card,
+.lab-lib-row,
+.lab-gate,
+.lab-kpis > div {
+  background:
+    radial-gradient(120% 90% at var(--mx, 30%) var(--my, 0%), var(--lg-sheen), transparent 55%),
+    linear-gradient(160deg, var(--lg-top), var(--lg-bottom)),
+    var(--lg-fill);
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(180%);
+  backdrop-filter: blur(var(--lg-blur)) saturate(180%);
+  border: 1px solid var(--lg-edge);
+  box-shadow:
+    inset 0 1px 0 var(--lg-inset),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.02),
+    0 18px 40px -22px var(--lg-drop);
+  transition:
+    transform 0.45s var(--lg-spring),
+    box-shadow 0.45s var(--lg-ease),
+    border-color 0.3s var(--lg-ease),
+    background-color 0.3s var(--lg-ease);
+}
+
+.studio-bar,
+.dock-left,
+.dock-right {
+  border-radius: 0;
+}
+
+.dock-left,
+.dock-right {
+  border-top: 0;
+  border-bottom: 0;
+}
+
+.dock-left {
+  border-right: 1px solid var(--lg-edge);
+}
+
+.dock-right {
+  border-left: 1px solid var(--lg-edge);
+}
+
+.kpi-pill,
+.canvas-stage .kpi-pill,
+.spark-card,
+.canvas-stage .spark-card,
+.canvas-legend,
+.canvas-stage .canvas-legend,
+.zoom-pill,
+.canvas-stage .zoom-pill,
+.cable-pill,
+.flow-pill,
+.case-picker-btn,
+.seg-toggle,
+.panel-tabs,
+.hint-card,
+.wire-tips,
+.sol-step,
+.lab-gate,
+.lab-lib-row,
+.lab-kpis > div {
+  border-radius: var(--lg-radius-sm);
+}
+
+.modal-card,
+.flow-panel,
+.lab-pane,
+.lab-card,
+.section-block {
+  border-radius: var(--lg-radius);
+}
+
+.modal-card,
+.flow-panel {
+  box-shadow:
+    inset 0 1px 0 var(--lg-inset),
+    0 40px 80px -30px var(--lg-drop);
+}
+
+.pal-item:hover:not(.lock) {
+  transform: translateY(-2px) scale(1.01);
+  border-color: var(--border-strong);
+}
+
+.pal-item:active:not(.lock) {
+  transform: scale(0.98);
+}
+
+.kpi-pill:hover,
+.canvas-stage .kpi-pill:hover,
+.spark-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--border-strong);
+}
+
+/* ---- Controls ------------------------------------------------------------ */
+
+button {
+  transition:
+    transform 0.35s var(--lg-spring),
+    background-color 0.25s var(--lg-ease),
+    border-color 0.25s var(--lg-ease),
+    box-shadow 0.35s var(--lg-ease),
+    color 0.25s var(--lg-ease);
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.btn-primary {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 72%, #ffffff 28%), var(--accent));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.12),
+    0 12px 26px -12px var(--accent);
+}
+
+.btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px) scale(1.02);
+  filter: saturate(1.08) brightness(1.04);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 16px 30px -12px var(--accent);
+}
+
+.btn-accent {
+  background: linear-gradient(180deg, var(--lg-sheen), transparent 60%), var(--fg);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 10px 22px -14px rgba(0, 0, 0, 0.55);
+}
+
+.btn-accent:hover:not(:disabled) {
+  transform: translateY(-1px) scale(1.02);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 16px 28px -14px rgba(0, 0, 0, 0.6);
+}
+
+.btn-subtle,
+.icon-btn,
+.btn-danger,
+.btn-connect,
+.scale-btn,
+.fix-btn {
+  background: linear-gradient(180deg, var(--lg-top), transparent), var(--surface);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+  border: 1px solid var(--lg-edge);
+  box-shadow: inset 0 1px 0 var(--lg-inset);
+}
+
+.btn-subtle:hover:not(:disabled),
+.icon-btn:hover:not(:disabled),
+.scale-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: var(--border-strong);
+  box-shadow: inset 0 1px 0 var(--lg-inset), 0 8px 18px -10px var(--lg-drop);
+}
+
+.seg-toggle button.on,
+.panel-tabs button.on {
+  background: linear-gradient(180deg, var(--lg-sheen), var(--lg-top)), var(--surface-2);
+  box-shadow: inset 0 1px 0 var(--lg-inset), 0 6px 16px -8px var(--lg-drop);
+}
+
+/* ---- Motion -------------------------------------------------------------- */
+
+@keyframes lg-drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(3%, -2%, 0) scale(1.04);
+  }
+  100% {
+    transform: translate3d(-2%, 3%, 0) scale(1.02);
+  }
+}
+
+@keyframes lg-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.985);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@keyframes lg-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.studio-bar {
+  animation: lg-rise 0.8s var(--lg-ease) both;
+}
+
+.dock-left {
+  animation: lg-rise 0.9s var(--lg-ease) 0.08s both;
+}
+
+.dock-right {
+  animation: lg-rise 0.9s var(--lg-ease) 0.16s both;
+}
+
+.toast.on {
+  animation: lg-rise 0.5s var(--lg-spring) both;
+}
+
+.modal-backdrop.on,
+.modal-backdrop[open] {
+  animation: lg-fade 0.35s var(--lg-ease) both;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+/* ---- Design Lab ---------------------------------------------------------- */
+
+#labRoot {
+  background:
+    radial-gradient(900px 620px at 10% -10%, rgba(56, 189, 248, 0.16), transparent 60%),
+    radial-gradient(820px 600px at 100% 0%, rgba(139, 92, 246, 0.16), transparent 60%),
+    #070b15;
+  --bg: #070b15;
+  --fg: #eef4ff;
+  --fg-2: #c7d5f2;
+  --mut: #8fa3cc;
+  --surface: rgba(20, 27, 46, 0.6);
+  --surface-2: rgba(32, 42, 68, 0.7);
+  --border: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.2);
+  --lg-fill: rgba(16, 22, 38, 0.5);
+  --lg-top: rgba(255, 255, 255, 0.08);
+  --lg-bottom: rgba(255, 255, 255, 0.015);
+  --lg-sheen: rgba(255, 255, 255, 0.14);
+  --lg-edge: rgba(255, 255, 255, 0.12);
+  --lg-inset: rgba(255, 255, 255, 0.2);
+  --lg-drop: rgba(2, 6, 16, 0.6);
+  color: var(--fg);
+}
+
+.lab-topbar {
+  background: rgba(10, 15, 28, 0.55);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+  border-bottom: 1px solid var(--lg-edge);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.03);
+}
+
+.lab-step {
+  transition: transform 0.35s var(--lg-spring), background-color 0.25s, border-color 0.25s;
+}
+
+.lab-step:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: rgba(125, 211, 252, 0.45);
+}
+
+.lab-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(125, 211, 252, 0.4);
+  box-shadow: inset 0 1px 0 var(--lg-inset), 0 28px 50px -24px rgba(56, 189, 248, 0.3);
+}
+
+.lab-card,
+.lab-pane {
+  animation: lg-rise 0.7s var(--lg-ease) both;
+}
+
+.lab-main {
+  scrollbar-width: thin;
+}
+
+/* ---- Fallbacks & accessibility ------------------------------------------- */
+
+@supports not ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) {
+  .studio-bar,
+  .dock-left,
+  .dock-right,
+  .kpi-pill,
+  .canvas-stage .kpi-pill,
+  .spark-card,
+  .canvas-stage .spark-card,
+  .canvas-legend,
+  .canvas-stage .canvas-legend,
+  .zoom-pill,
+  .canvas-stage .zoom-pill,
+  .cable-pill,
+  .flow-panel,
+  .modal-card,
+  .toast,
+  .pal-item,
+  .sol-step,
+  .lab-pane,
+  .lab-card {
+    background: var(--lg-solid);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::before,
+  .studio-bar,
+  .dock-left,
+  .dock-right,
+  .toast.on,
+  .lab-card,
+  .lab-pane {
+    animation: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+
+  .pal-item:hover:not(.lock),
+  .btn-primary:hover:not(:disabled),
+  button:active:not(:disabled) {
+    transform: none;
+  }
+}

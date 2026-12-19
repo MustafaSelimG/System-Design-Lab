@@ -1,9 +1,12 @@
 import './style.css';
 import { bootstrapGame } from './game.ts';
 import { mountLab } from './lab/view.ts';
+import { mountLiquidGlass } from './liquid-glass.ts';
+import './liquid-glass.css';
 
 try {
   mountLab();
+  mountLiquidGlass();
   bootstrapGame(false);
 } catch (err) {
   console.error('Viber 27 boot failed', err);
