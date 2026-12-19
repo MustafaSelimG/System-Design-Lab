@@ -624,7 +624,7 @@ export class GameUI {
             <p>${st.p}</p>
             <div class="case-card-meta mono-num">
               <span>${st.r.toLocaleString('en-US')} RPS</span>
-              <span>Budget ${st.B.toLocaleString('en-US')}</span>
+              <span class="budget-chip"><i class="budget-coin" aria-hidden="true">$</i>Budget ${st.B.toLocaleString('en-US')}</span>
             </div>
           </button>
         `);
@@ -646,7 +646,7 @@ export class GameUI {
           <p>${sc.summary}</p>
           <div class="case-card-meta mono-num">
             <span>${sc.stage.r.toLocaleString('en-US')} RPS</span>
-            <span>Budget ${sc.stage.B.toLocaleString('en-US')}</span>
+            <span class="budget-chip"><i class="budget-coin" aria-hidden="true">$</i>Budget ${sc.stage.B.toLocaleString('en-US')}</span>
           </div>
         </button>
       `);
@@ -973,7 +973,7 @@ export class GameUI {
     const pills: string[] = [
       `<span class="mix-pill mono-num">${stage.r.toLocaleString('en-US')} RPS</span>`,
       `<span class="mix-pill mono-num">${Math.round(stage.rd * 100)}R / ${Math.round((1 - stage.rd) * 100)}W</span>`,
-      `<span class="mix-pill mono-num">Budget ${stage.B.toLocaleString('en-US')}</span>`,
+      `<span class="mix-pill mix-budget mono-num"><i class="budget-coin" aria-hidden="true">$</i>Budget ${stage.B.toLocaleString('en-US')}</span>`,
     ];
     if (stage.b) pills.push(`<span class="mix-pill warn mono-num">${Math.round(stage.b * 100)}% bots</span>`);
     if (stage.s) pills.push(`<span class="mix-pill info mono-num">${Math.round(stage.s * 100)}% static</span>`);

@@ -103,13 +103,20 @@ export class Game {
 
   // ---- board setup -------------------------------------------------------
 
+  /** Places a starting-board or fixture node. Ignores unlock state, still honours budget. */
   mk(t: NodeTypeId, y: number, x?: number): SimNode {
-    const node = this.tryMk(t, y, x);
+    const node = this.place(t, y, x);
     if (!node) throw new RangeError('Adding this node would exceed the stage budget.');
     return node;
   }
 
+  /** Player-facing placement: the component must be unlocked and within budget. */
   tryMk(t: NodeTypeId, y: number, x?: number): SimNode | null {
+    if (!this.godMode && !this.unlocked(t)) return null;
+    return this.place(t, y, x);
+  }
+
+  private place(t: NodeTypeId, y: number, x?: number): SimNode | null {
     if (!this.canAdd(t)) return null;
     const n: SimNode = {
       id: ++this.uid,

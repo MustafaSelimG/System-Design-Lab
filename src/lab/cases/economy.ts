@@ -2,7 +2,7 @@ import type { CaseDef, Metric, Params, SimResult } from '../types.ts';
 import { clampN, fit, gauss, gini, metric, mulberry32, num, str } from '../rng.ts';
 
 const DAYS = 365;
-const AGENT_CAP = 2000;
+const AGENT_CAP = 600;
 const GOODS_PER_PLAYER = 8;
 const TRADE_TURNOVER = 0.15;
 const BOT_TURNOVER = 0.45;
@@ -57,7 +57,7 @@ export function simulateEconomy(p: Params): SimResult {
 
     for (let i = 0; i < n; i++) {
       const a = activity[i];
-      const earn = f * a * (bot[i] ? BOT_EARN : 1) * (1 + 0.1 * gauss(rnd));
+      const earn = f * a * (bot[i] ? BOT_EARN : 1) * (1 + 0.346 * (rnd() - 0.5));
       const turnover = bot[i] ? BOT_TURNOVER : TRADE_TURNOVER;
       const taxSink = gold[i] * turnover * tax * a;
       const repairSink = sinkMix === 'tax-only' ? 0 : repair * a;

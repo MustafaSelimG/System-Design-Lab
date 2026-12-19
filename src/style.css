@@ -3357,3 +3357,71 @@ abbr.gloss {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ---- Budget: gold coin treatment so money reads as money ----------------- */
+
+:root {
+  --gold: #facc15;
+  --gold-hi: #fde68a;
+  --gold-deep: #b45309;
+  --gold-soft: rgba(250, 204, 21, 0.14);
+  --gold-line: rgba(250, 204, 21, 0.45);
+}
+
+.budget-coin {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  margin-right: 5px;
+  border-radius: 50%;
+  font: 800 10px/1 var(--mono);
+  font-style: normal;
+  color: #3b2300;
+  background: radial-gradient(circle at 35% 30%, #fffbeb 0%, var(--gold-hi) 28%, var(--gold) 62%, var(--gold-deep) 100%);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(253, 230, 138, 0.55), 0 0 10px -2px rgba(250, 204, 21, 0.6);
+}
+
+.kpi-budget {
+  border-color: var(--gold-line);
+  background: linear-gradient(160deg, var(--gold-soft), transparent 70%), var(--surface);
+}
+
+.kpi-budget .budget-label,
+.canvas-stage .kpi-budget .budget-label {
+  display: inline-flex;
+  align-items: center;
+  color: var(--gold-hi);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.kpi-budget #cst {
+  color: var(--gold-hi);
+  text-shadow: 0 0 14px rgba(250, 204, 21, 0.35);
+}
+
+.budget-chip,
+.mix-budget {
+  display: inline-flex;
+  align-items: center;
+  color: var(--gold-hi);
+}
+
+.mix-budget {
+  border-color: var(--gold-line);
+  background: var(--gold-soft);
+}
+
+.case-card-meta .budget-chip {
+  color: var(--gold-hi);
+  font-weight: 700;
+}
+
+[data-theme='light'] .budget-chip,
+[data-theme='light'] .mix-budget,
+[data-theme='light'] .case-card-meta .budget-chip {
+  color: #92400e;
+}
