@@ -202,3 +202,15 @@ export const KNOWLEDGE_GUIDE: KnowledgeGuide = {
     ],
   },
 };
+
+/** Primer pillar heading -> scenarios that demonstrate it. Keys must match `primer.pillars[].heading`. */
+export const PILLAR_SCENARIOS: Record<string, string[]> = {
+  'CAP Theorem & Consistency': ['stay-up', 'ticket-booking'],
+  'Caching Update Strategies': ['query-cache', 'db-melting'],
+  'Scaling Storage: Replication, Federation & Sharding': ['stock-book', 'kv-store', 'reads-vs-writes'],
+  'Asynchronism & Back Pressure': ['slow-tasks', 'slow-work-backlog'],
+  'Rate Limiting': ['rate-limiter'],
+  'Delivery Guarantees': ['payments'],
+  'Consistent Hashing': ['kv-store', 'stock-book'],
+  'Retries, Bulkheads, and Circuit Breakers': ['stay-up', 'payments'],
+};

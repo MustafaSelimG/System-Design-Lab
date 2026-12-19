@@ -119,6 +119,7 @@ export class Game {
       born: typeof performance !== 'undefined' ? performance.now() : Date.now(),
       k: 1,
       big: 0,
+      f: 0,
       L: 0,
       q: 0,
       r: 1,
@@ -214,7 +215,22 @@ export class Game {
 
   capOf(n: SimNode): number {
     const d = TY[n.t];
-    return d.cap ? d.cap * (d.sc ? n.k : 1) * (n.big ? 4 : 1) * this.dbMod(n) : Infinity;
+    if (!d.cap) return Infinity;
+    const up = d.sc ? Math.max(0, n.k - n.f) : n.f > 0 ? 0 : 1;
+    return d.cap * up * (n.big ? 4 : 1) * this.dbMod(n);
+  }
+
+  /** Fault injection: takes one copy offline. Capacity drops, cost stays. */
+  failCopy(n: SimNode): boolean {
+    if (!this.N.includes(n) || !TY[n.t].sc || n.f >= n.k) return false;
+    n.f += 1;
+    return true;
+  }
+
+  restoreCopy(n: SimNode): boolean {
+    if (!this.N.includes(n) || !TY[n.t].sc || n.f <= 0) return false;
+    n.f -= 1;
+    return true;
   }
 
   costOf(n: SimNode): number {
@@ -315,6 +331,7 @@ export class Game {
     if (!this.godMode && projectedCost > this.S.B) return false;
 
     n.k = nextK;
+    n.f = Math.min(n.f, nextK);
     n.big = big;
     this.cst = projectedCost;
     return true;

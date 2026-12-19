@@ -50,6 +50,8 @@ export interface SimNode {
   k: number;
   /** vertical-scale flag: 0 or 1 */
   big: 0 | 1;
+  /** copies taken offline by fault injection; always between 0 and k */
+  f: number;
   /** load routed into this node on the current tick */
   L: number;
   /** queue depth, used by kafka-like buffering nodes */

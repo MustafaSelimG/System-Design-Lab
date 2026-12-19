@@ -154,6 +154,16 @@ export function bootstrapGame(embed: boolean): void {
       audio.play('unlink');
       return;
     }
+    if (action === 'fail' || action === 'restore') {
+      const changed = action === 'fail' ? game.failCopy(node) : game.restoreCopy(node);
+      if (!changed) {
+        ui.toast('No copy can change state here.');
+        return;
+      }
+      vfx.addRing(node.x, node.y);
+      audio.play('unlink');
+      return;
+    }
     let updated = true;
     if (action === 'std') {
       updated = game.trySetScale(node, node.k, 0);

@@ -9,10 +9,12 @@ import {
 } from './case-solutions.ts';
 import { LY, ST, TY } from './constants.ts';
 import { flowHealthTone } from './flow-check.ts';
-import { KNOWLEDGE_GUIDE } from './knowledge.ts';
+import { KNOWLEDGE_GUIDE, PILLAR_SCENARIOS } from './knowledge.ts';
+import { GLOSSARY, filterGlossary, highlightTerms, type GlossaryTerm } from './glossary.ts';
+import { ESTIMATE_DEFAULTS, estimate, type EstimateInput } from './estimator.ts';
 import { exampleBrand, NODE_BRAND, renderLogoImg, renderNodeSvg } from './logos.ts';
 import { LARGE_CAPACITY_X, LARGE_COST_X, copiesLabel, scalingSummary } from './scaling.ts';
-import { SCENARIO_POOL } from './scenarios.ts';
+import { SCENARIO_POOL, findScenario } from './scenarios.ts';
 import { clamp, type Game } from './sim.ts';
 import { describeNodeStatus } from './status.ts';
 import type { FixSuggestion, NodeTypeId, SimEdge, SimNode, Stage } from './types.ts';
@@ -127,6 +129,8 @@ export class GameUI {
   private readonly tabNutshellEl = el<HTMLButtonElement>('tabNutshell');
   private readonly tabPrimerEl = el<HTMLButtonElement>('tabPrimer');
   private readonly tabLldEl = el<HTMLButtonElement>('tabLld');
+  private readonly tabEstimateEl = el<HTMLButtonElement>('tabEstimate');
+  private readonly tabGlossaryEl = el<HTMLButtonElement>('tabGlossary');
   private readonly studyCloseBtnEl = el<HTMLButtonElement>('studyCloseBtn');
   private readonly studyBodyEl = el<HTMLElement>('studyBody');
 
@@ -143,7 +147,8 @@ export class GameUI {
   private critSig = '';
   private stepsSig = '';
   private activeRightTab: 'case' | 'inspector' = 'case';
-  private studyTab: 'nutshell' | 'primer' | 'lld' = 'nutshell';
+  private studyTab: 'nutshell' | 'primer' | 'lld' | 'estimate' | 'glossary' = 'nutshell';
+  private estimateInput: EstimateInput = { ...ESTIMATE_DEFAULTS };
   private caseFilter: CaseFilter = 'all';
   private simSpeed: 1 | 2 = 1;
   private rpsHistory: number[] = [];
@@ -430,6 +435,24 @@ export class GameUI {
       this.studyTab = 'lld';
       this.renderStudyGuide();
     });
+    this.tabEstimateEl.addEventListener('click', () => {
+      this.studyTab = 'estimate';
+      this.renderStudyGuide();
+    });
+    this.tabGlossaryEl.addEventListener('click', () => {
+      this.studyTab = 'glossary';
+      this.renderStudyGuide();
+    });
+    this.studyBodyEl.addEventListener('input', e => {
+      const target = e.target as HTMLInputElement;
+      if (target.dataset.est) {
+        const key = target.dataset.est as keyof EstimateInput;
+        this.estimateInput = { ...this.estimateInput, [key]: Number(target.value) };
+        this.updateEstimateOutput();
+      } else if (target.dataset.glossSearch !== undefined) {
+        this.filterGlossary(target.value);
+      }
+    });
     this.studyBodyEl.addEventListener('click', e => {
       const scenarioBtn = (e.target as HTMLElement).closest<HTMLElement>('[data-study-scenario]');
       if (!scenarioBtn) return;
@@ -565,7 +588,7 @@ export class GameUI {
 
   private renderCaseModal(): void {
     const filters: Array<{ id: CaseFilter; label: string }> = [
-      { id: 'all', label: 'All (36)' },
+      { id: 'all', label: `All (${ST.length + SCENARIO_POOL.length})` },
       { id: 'campaign', label: 'Campaign (8)' },
       { id: 'foundation', label: 'Foundations' },
       { id: 'template', label: 'Templates' },
@@ -578,6 +601,13 @@ export class GameUI {
           `<button type="button" data-filter="${f.id}" class="${this.caseFilter === f.id ? 'on' : ''}">${f.label}</button>`
       )
       .join('');
+    const solvedTotal =
+      ST.filter((_, i) => this.solvedCases.has(`campaign-${i}`)).length +
+      SCENARIO_POOL.filter(sc => this.solvedCases.has(sc.id)).length;
+    this.caseFiltersEl.insertAdjacentHTML(
+      'beforeend',
+      `<span class="case-progress mono-num" title="Solved cases are saved in this browser">Solved ${solvedTotal} / ${ST.length + SCENARIO_POOL.length}</span>`
+    );
 
     const cards: string[] = [];
     if (this.caseFilter === 'all' || this.caseFilter === 'campaign') {
@@ -649,6 +679,8 @@ export class GameUI {
       ['nutshell', this.tabNutshellEl],
       ['primer', this.tabPrimerEl],
       ['lld', this.tabLldEl],
+      ['estimate', this.tabEstimateEl],
+      ['glossary', this.tabGlossaryEl],
     ] as const) {
       const on = tab === id;
       button.classList.toggle('on', on);
@@ -688,8 +720,9 @@ export class GameUI {
             .map(
               pillar => `<div class="study-box">
                 <strong>${pillar.heading}</strong>
-                <p>${pillar.summary}</p>
-                <ul>${pillar.bullets.map(b => `<li>${b}</li>`).join('')}</ul>
+                <p>${highlightTerms(pillar.summary)}</p>
+                <ul>${pillar.bullets.map(b => `<li>${highlightTerms(b)}</li>`).join('')}</ul>
+                ${this.scenarioChips(PILLAR_SCENARIOS[pillar.heading] ?? [])}
               </div>`
             )
             .join('')}
@@ -707,7 +740,7 @@ export class GameUI {
           </tbody>
         </table>
       `;
-    } else {
+    } else if (tab === 'lld') {
       const lld = KNOWLEDGE_GUIDE.lld;
       this.studyBodyEl.innerHTML = `
         <h3>${lld.title}</h3>
@@ -735,7 +768,91 @@ export class GameUI {
             .join('')}
         </div>
       `;
+    } else if (tab === 'estimate') {
+      this.studyBodyEl.innerHTML = `
+        <h3>Capacity estimate</h3>
+        <p class="study-lede">Back-of-envelope sizing from product numbers. Change an input and the output updates; no page reload. Use it before placing any box on the board.</p>
+        <div class="est-layout">
+          <div class="est-inputs">
+            ${this.estimateField('dau', 'Daily active users', 1000, 100000000, 1000)}
+            ${this.estimateField('actionsPerUser', 'Requests per user per day', 1, 500, 1)}
+            ${this.estimateField('peakFactor', 'Peak ÷ average traffic', 1, 10, 0.5)}
+            ${this.estimateField('readPct', 'Read share (%)', 0, 100, 1)}
+            ${this.estimateField('objectKb', 'Object size (KB)', 0.1, 1024, 0.1)}
+            ${this.estimateField('retentionDays', 'Retention (days)', 1, 3650, 1)}
+            ${this.estimateField('rpsPerApiCopy', 'RPS one API copy serves', 100, 20000, 100)}
+          </div>
+          <div class="est-output" id="estOutput"></div>
+        </div>
+        <p class="study-lede">Rule of thumb: keep one copy below about 70% of its rated RPS, so a spike does not tip it over.</p>
+      `;
+      this.updateEstimateOutput();
+    } else {
+      this.studyBodyEl.innerHTML = `
+        <h3>Glossary</h3>
+        <p class="study-lede">Short definitions for terms used across cases and the primer. Hover a highlighted term in the primer to see its definition.</p>
+        <input type="search" class="gloss-search" data-gloss-search placeholder="Search terms" aria-label="Search glossary" />
+        <div class="gloss-list" id="glossList">${this.glossaryItems(GLOSSARY)}</div>
+      `;
     }
+  }
+
+  private estimateField(key: keyof EstimateInput, label: string, min: number, max: number, step: number): string {
+    const value = this.estimateInput[key];
+    return `
+      <label class="est-field">
+        <span>${label}</span>
+        <div class="est-range">
+          <input type="range" min="${min}" max="${max}" step="${step}" value="${value}" data-est="${key}" aria-label="${label}" />
+          <output>${Number(value).toLocaleString('en-US')}</output>
+        </div>
+      </label>`;
+  }
+
+  private updateEstimateOutput(): void {
+    const out = this.studyBodyEl.querySelector<HTMLElement>('#estOutput');
+    if (!out) return;
+    const r = estimate(this.estimateInput);
+    const fmt = (v: number, d = 0): string => v.toLocaleString('en-US', { maximumFractionDigits: d });
+    out.innerHTML = `
+      <div class="est-kpis">
+        <div><small>Peak RPS</small><b>${fmt(r.peakRps)}</b></div>
+        <div><small>API copies needed</small><b>${r.apiCopies}</b></div>
+        <div><small>Peak reads / writes</small><b>${fmt(r.readRps)} / ${fmt(r.writeRps)}</b></div>
+        <div><small>Average RPS</small><b>${fmt(r.avgRps, 1)}</b></div>
+        <div><small>Storage, retention window</small><b>${fmt(r.storageGb, 1)} GB</b></div>
+        <div><small>Read egress at peak</small><b>${fmt(r.egressMbps, 1)} Mb/s</b></div>
+      </div>
+      <p class="study-lede">${r.apiCopies > 1 ? `At this peak one copy is not enough. Plan ${r.apiCopies} horizontal copies behind a load balancer, then check the database write rate (${fmt(r.writeRps)} writes/s at peak).` : 'One copy covers the peak. Still plan a second copy for failover.'}</p>`;
+  }
+
+  private glossaryItems(items: GlossaryTerm[]): string {
+    if (!items.length) return '<p class="study-lede">No matching terms.</p>';
+    return items
+      .map(
+        t => `<div class="gloss-item">
+          <div><strong>${t.term}</strong>${t.aliases?.length ? `<small>${t.aliases.join(', ')}</small>` : ''}</div>
+          <p>${t.def}</p>
+          ${t.scenarioId ? this.scenarioChips([t.scenarioId]) : ''}
+        </div>`
+      )
+      .join('');
+  }
+
+  private filterGlossary(query: string): void {
+    const list = this.studyBodyEl.querySelector<HTMLElement>('#glossList');
+    if (list) list.innerHTML = this.glossaryItems(filterGlossary(query));
+  }
+
+  private scenarioChips(ids: string[]): string {
+    if (!ids.length) return '';
+    const chips = ids
+      .map(id => {
+        const title = findScenario(id)?.title ?? id;
+        return `<button type="button" class="study-chip" data-study-scenario="${id}" title="${title}">Try: ${title}</button>`;
+      })
+      .join('');
+    return `<div class="study-chips">${chips}</div>`;
   }
 
   toast(html: string): void {
@@ -1035,7 +1152,15 @@ export class GameUI {
             <button type="button" data-a="large" class="scale-btn ${selected.big ? 'on' : ''}" ${selected.big || !this.game.canScale(selected, selected.k, 1) ? 'disabled' : ''} title="${selected.big ? 'Already large' : this.game.canScale(selected, selected.k, 1) ? `Large instance: ${LARGE_CAPACITY_X}× capacity, ${LARGE_COST_X}× cost` : OVER_BUDGET}">Large ×${LARGE_CAPACITY_X}</button>
           </div>
         </div>
-        <div class="scale-result"><span>Running <b>${scalingSummary(selected)}</b></span></div>`
+        <div class="scale-axis">
+          <div class="scale-axis-head"><b>Fault injection</b><span class="mono-num">${selected.k - selected.f}/${selected.k} copies up</span></div>
+          <small>Take one copy offline to see how the rest absorb the load. Capacity drops; cost does not.</small>
+          <div class="scale-row">
+            <button type="button" data-a="fail" class="scale-btn" ${selected.f >= selected.k ? 'disabled' : ''} title="Take one copy offline">Fail a copy</button>
+            <button type="button" data-a="restore" class="scale-btn" ${selected.f <= 0 ? 'disabled' : ''} title="Bring one copy back">Restore</button>
+          </div>
+        </div>
+        <div class="scale-result"><span>Running <b>${scalingSummary(selected)}</b>${selected.f > 0 ? ` · ${selected.f} down` : ''}</span></div>`
       : '';
 
     const deleteButton =
