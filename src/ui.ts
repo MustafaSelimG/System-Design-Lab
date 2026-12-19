@@ -1,3 +1,10 @@
+import {
+  BADGES,
+  architectRank,
+  loadProfileState,
+  recordCaseCompletion,
+  type ProfileState,
+} from './badges.ts';
 import { audio } from './audio.ts';
 import type { ObservatoryScene, StageViewMode } from './observatory.ts';
 import {
@@ -44,7 +51,6 @@ export interface UIActions {
   onQuickFix?: (node: SimNode, action: NonNullable<FixSuggestion['action']>) => void;
   onQuickLink?: (source: SimNode, target: SimNode) => void;
   onBoardChanged: () => void;
-  onFlipEdge?: (edge: SimEdge) => void;
   onDeleteEdge?: (edge: SimEdge) => void;
   onFocusNode?: (nodeId: number) => void;
   onSpeedChanged?: (speed: 1 | 2) => void;
@@ -85,10 +91,23 @@ export class GameUI {
   private readonly tabCaseBtn = el<HTMLButtonElement>('tabCaseBtn');
   private readonly tabInspBtn = el<HTMLButtonElement>('tabInspBtn');
   private readonly patternNameEl = el<HTMLElement>('patternName');
+  private readonly solutionBlockEl = el<HTMLElement>('solutionBlock');
+  private readonly blueprintGateEl = el<HTMLElement>('blueprintGate');
+  private readonly blueprintContentEl = el<HTMLElement>('blueprintContent');
   private readonly solutionSummaryEl = el<HTMLElement>('solutionSummary');
   private readonly solutionStepsEl = el<HTMLElement>('solutionSteps');
   private readonly applySolutionBtn = el<HTMLButtonElement>('applySolutionBtn');
   private readonly hintCardEl = el<HTMLElement>('hintCard');
+
+  private readonly freeModeBtnEl = el<HTMLButtonElement>('freeModeBtn');
+  private readonly freeModeBarEl = el<HTMLElement>('freeModeBar');
+  private readonly freeRpsSelectEl = el<HTMLSelectElement>('freeRpsSelect');
+
+  private readonly profileBtnEl = el<HTMLButtonElement>('profileBtn');
+  private readonly profileBadgeCountEl = el<HTMLElement>('profileBadgeCount');
+  private readonly profileModalEl = el<HTMLElement>('profileModal');
+  private readonly profileModalCloseBtnEl = el<HTMLButtonElement>('profileModalCloseBtn');
+  private readonly profileBodyEl = el<HTMLElement>('profileBody');
 
   private readonly caseBadgeEl = el<HTMLElement>('caseBadge');
   private readonly caseTitleBtnEl = el<HTMLElement>('caseTitleBtn');
@@ -136,13 +155,14 @@ export class GameUI {
 
   private readonly cablePillEl = el<HTMLElement>('cablePill');
   private readonly cableLabelEl = el<HTMLElement>('cableLabel');
-  private readonly cableFlipBtnEl = el<HTMLButtonElement>('cableFlipBtn');
   private readonly cableDelBtnEl = el<HTMLButtonElement>('cableDelBtn');
 
   private selected: SimNode | null = null;
   private selectedEdge: SimEdge | null = null;
   private toastTimer = 0;
   private hintIndex = 0;
+  private blueprintUnlocked = false;
+  private blueprintConfirming = false;
   private flowSig = '';
   private critSig = '';
   private stepsSig = '';
@@ -155,6 +175,7 @@ export class GameUI {
   private latHistory: number[] = [];
   private lastSparkMs = 0;
   private solvedCases: Set<string>;
+  private profile: ProfileState;
 
   constructor(
     private readonly game: Game,
@@ -162,9 +183,12 @@ export class GameUI {
     private readonly actions: UIActions
   ) {
     this.solvedCases = this.loadSolvedCases();
+    this.profile = loadProfileState([...this.solvedCases]);
+    this.solvedCases = new Set(this.profile.solvedCases);
     this.initTheme();
     this.bindEvents();
     this.renderStudyGuide();
+    this.syncProfileBadgeCount();
   }
 
   private loadSolvedCases(): Set<string> {
@@ -187,8 +211,20 @@ export class GameUI {
   }
 
   markCurrentCaseSolved(): void {
+    if (this.game.freeMode) return;
     const key = this.game.scenarioId ?? `campaign-${this.game.si}`;
     this.saveSolvedCase(key);
+    const { next, newlyEarned } = recordCaseCompletion(this.profile, key, this.blueprintUnlocked);
+    this.profile = next;
+    this.syncProfileBadgeCount();
+    if (newlyEarned.length > 0) {
+      const names = newlyEarned.map(b => `${b.icon} <b>${b.name}</b>`).join(', ');
+      this.toast(`🏅 Badge earned: ${names}`);
+    }
+  }
+
+  private syncProfileBadgeCount(): void {
+    this.profileBadgeCountEl.textContent = String(this.profile.badges.length);
   }
 
   private initTheme(): void {
@@ -204,7 +240,7 @@ export class GameUI {
 
   private setTheme(theme: 'light' | 'dark'): void {
     document.documentElement.dataset.theme = theme;
-    this.themeBtn.textContent = theme === 'light' ? '🌙' : '☀';
+    this.themeBtn.textContent = theme === 'light' ? '☾' : '☀';
     this.themeBtn.title = theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme';
     try {
       localStorage.setItem(THEME_KEY, theme);
@@ -285,6 +321,46 @@ export class GameUI {
       this.hintCardEl.hidden = false;
       this.hintCardEl.innerHTML = `<strong>💡 ${label} (${Math.min(this.hintIndex, hints.length)}/${hints.length})</strong><p>${hint.text}</p>`;
       this.hbBtn.textContent = `💡 Hint (${this.hintIndex}/${hints.length})`;
+      this.renderBlueprintGate();
+    });
+
+    this.blueprintGateEl.addEventListener('click', e => {
+      const target = e.target as HTMLElement;
+      if (target.closest('[data-bp-request]')) {
+        if (this.hintIndex === 0) {
+          this.toast('💡 Use at least one Hint first before unlocking the blueprint.');
+          return;
+        }
+        this.blueprintConfirming = true;
+        this.renderBlueprintGate();
+      } else if (target.closest('[data-bp-yes]')) {
+        this.blueprintUnlocked = true;
+        this.blueprintConfirming = false;
+        this.syncCaseSolutionPanel(true);
+      } else if (target.closest('[data-bp-cancel]')) {
+        this.blueprintConfirming = false;
+        this.renderBlueprintGate();
+      }
+    });
+
+    this.freeModeBtnEl.addEventListener('click', () => {
+      if (this.game.freeMode) {
+        this.loadCampaignStage(this.game.si);
+        this.toast('Exited Free Mode.');
+      } else {
+        this.enterFreeMode();
+      }
+    });
+
+    this.freeRpsSelectEl.addEventListener('change', () => {
+      this.game.setFreeModeRps(Number(this.freeRpsSelectEl.value));
+      this.syncStage();
+    });
+
+    this.profileBtnEl.addEventListener('click', () => this.openProfileModal(true));
+    this.profileModalCloseBtnEl.addEventListener('click', () => this.openProfileModal(false));
+    this.profileModalEl.addEventListener('click', e => {
+      if (e.target === this.profileModalEl) this.openProfileModal(false);
     });
 
     this.tabCaseBtn.addEventListener('click', () => this.setRightTab('case'));
@@ -399,16 +475,6 @@ export class GameUI {
     this.flowCloseBtnEl.addEventListener('click', () => this.openFlowPanel(false));
     this.flowPanelBodyEl.addEventListener('click', e => {
       const target = e.target as HTMLElement;
-      const flipIdx = target.closest<HTMLElement>('[data-flow-flip]');
-      if (flipIdx) {
-        const issues = this.game.checkFlow();
-        const issue = issues[Number(flipIdx.dataset.flowFlip)];
-        if (issue?.edge) {
-          this.actions.onFlipEdge?.(issue.edge);
-          this.syncFlow(true);
-        }
-        return;
-      }
       const focusEl = target.closest<HTMLElement>('[data-flow-node]');
       if (focusEl) {
         this.actions.onFocusNode?.(Number(focusEl.dataset.flowNode));
@@ -463,11 +529,6 @@ export class GameUI {
     });
 
     // Selected edge pill
-    this.cableFlipBtnEl.addEventListener('click', () => {
-      if (!this.selectedEdge) return;
-      this.actions.onFlipEdge?.(this.selectedEdge);
-      this.syncFlow(true);
-    });
     this.cableDelBtnEl.addEventListener('click', () => {
       if (!this.selectedEdge) return;
       this.actions.onDeleteEdge?.(this.selectedEdge);
@@ -481,6 +542,7 @@ export class GameUI {
       if (e.key === 'Escape') {
         if (this.caseModalEl.classList.contains('on')) this.openCaseModal(false);
         if (this.studyModalEl.classList.contains('on')) this.setStudyOpen(false);
+        if (this.profileModalEl.classList.contains('on')) this.openProfileModal(false);
         if (this.flowPanelEl.classList.contains('on')) this.openFlowPanel(false);
       }
     });
@@ -553,6 +615,69 @@ export class GameUI {
     const next = ordered[nextIdx];
     if (next.kind === 'campaign') this.loadCampaignStage(next.idx);
     else this.selectScenario(next.id);
+  }
+
+  private enterFreeMode(): void {
+    this.game.loadFreeMode(Number(this.freeRpsSelectEl.value) || 10000);
+    this.selected = null;
+    this.selectedEdge = null;
+    this.rpsHistory = [];
+    this.latHistory = [];
+    this.endEl.classList.remove('on');
+    this.setRightTab('case');
+    this.syncStage();
+    this.syncHud();
+    this.canvas.fitToViewport(this.game);
+    this.actions.onScenarioChanged();
+    this.toast('∞ Free Mode active: all 11 components unlocked with unlimited budget.');
+  }
+
+  private openProfileModal(open: boolean): void {
+    if (open) this.renderProfileModal();
+    this.profileModalEl.classList.toggle('on', open);
+    this.profileBtnEl.setAttribute('aria-expanded', String(open));
+  }
+
+  private renderProfileModal(): void {
+    const earned = new Set(this.profile.badges);
+    const rank = architectRank(this.profile.badges.length, this.profile.solvedCases.length);
+    this.profileBodyEl.innerHTML = `
+      <div class="profile-summary">
+        <div class="profile-stat">
+          <small>Rank</small>
+          <strong>${rank}</strong>
+        </div>
+        <div class="profile-stat">
+          <small>Cases Solved</small>
+          <strong class="mono-num">${this.profile.solvedCases.length}</strong>
+        </div>
+        <div class="profile-stat">
+          <small>No-Blueprint Wins</small>
+          <strong class="mono-num">${this.profile.cleanSolves.length}</strong>
+        </div>
+        <div class="profile-stat">
+          <small>Badges</small>
+          <strong class="mono-num">${this.profile.badges.length} / ${BADGES.length}</strong>
+        </div>
+      </div>
+      <div class="badge-grid">
+        ${BADGES.map(b => {
+          const ok = earned.has(b.id);
+          return `
+            <div class="badge-card ${ok ? `earned tier-${b.tier}` : 'locked'}">
+              <div class="badge-ico" aria-hidden="true">${b.icon}</div>
+              <div class="badge-info">
+                <div class="badge-title-row">
+                  <strong>${b.name}</strong>
+                  <span class="badge-tier">${ok ? b.tier.toUpperCase() : 'LOCKED'}</span>
+                </div>
+                <p>${b.description}</p>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
   }
 
   private loadCampaignStage(stageIndex: number): void {
@@ -929,7 +1054,7 @@ export class GameUI {
               <span class="pal-ico" style="--c:${brand.accent}">${renderNodeSvg(k)}</span>
               <span class="pal-meta">
                 <strong>${def.n}${locked ? ' 🔒' : ''}</strong>
-                <small class="mono-num">Cost ${def.cost} · ${cap}</small>
+                <small class="mono-num"><span class="pal-cost"><i class="budget-coin budget-coin-sm" aria-hidden="true">$</i>${def.cost}</span> · ${cap}</small>
               </span>
             </button>
           `;
@@ -950,20 +1075,36 @@ export class GameUI {
     const openLayers = new Set([0, ...keys.filter(k => this.game.unlocked(k)).map(k => LY[k])]).size;
 
     this.hintIndex = 0;
+    this.blueprintUnlocked = false;
+    this.blueprintConfirming = false;
     this.hintCardEl.hidden = true;
     const totalHints = stage.hints?.length ?? 0;
     this.hbBtn.textContent = totalHints ? `💡 Hint (0/${totalHints})` : '💡 Hint';
 
-    this.caseBadgeEl.textContent = this.game.scenarioId
-      ? stage.c.split('·')[0].trim()
-      : `Stage ${this.game.stageIndex + 1}/${this.game.stageCount}`;
-    this.caseTitleBtnEl.textContent = this.game.scenarioId
-      ? this.game.scenarioTitle
-      : `${stage.c}`;
+    this.freeModeBtnEl.classList.toggle('on', this.game.freeMode);
+    this.freeModeBtnEl.setAttribute('aria-pressed', String(this.game.freeMode));
+    this.freeModeBarEl.hidden = !this.game.freeMode;
+    this.solutionBlockEl.hidden = this.game.freeMode;
+    if (this.game.freeMode) {
+      this.freeRpsSelectEl.value = String(stage.r);
+    }
 
-    this.ccEl.textContent = this.game.scenarioId
-      ? `${stage.c} · ${openLayers}/6 layers`
-      : `Level ${this.game.stageIndex + 1}/${this.game.stageCount} · ${openLayers}/6 layers`;
+    this.caseBadgeEl.textContent = this.game.freeMode
+      ? 'Free Mode'
+      : this.game.scenarioId
+        ? stage.c.split('·')[0].trim()
+        : `Stage ${this.game.stageIndex + 1}/${this.game.stageCount}`;
+    this.caseTitleBtnEl.textContent = this.game.freeMode
+      ? 'Sandbox · All Components'
+      : this.game.scenarioId
+        ? this.game.scenarioTitle
+        : `${stage.c}`;
+
+    this.ccEl.textContent = this.game.freeMode
+      ? `Free Mode · ${openLayers}/6 layers`
+      : this.game.scenarioId
+        ? `${stage.c} · ${openLayers}/6 layers`
+        : `Level ${this.game.stageIndex + 1}/${this.game.stageCount} · ${openLayers}/6 layers`;
 
     this.syncGodModeUi();
     this.ttEl.textContent = stage.t;
@@ -973,7 +1114,9 @@ export class GameUI {
     const pills: string[] = [
       `<span class="mix-pill mono-num">${stage.r.toLocaleString('en-US')} RPS</span>`,
       `<span class="mix-pill mono-num">${Math.round(stage.rd * 100)}R / ${Math.round((1 - stage.rd) * 100)}W</span>`,
-      `<span class="mix-pill mix-budget mono-num"><i class="budget-coin" aria-hidden="true">$</i>Budget ${stage.B.toLocaleString('en-US')}</span>`,
+      this.game.freeMode
+        ? `<span class="mix-pill mix-budget mono-num"><i class="budget-coin" aria-hidden="true">$</i>Unlimited</span>`
+        : `<span class="mix-pill mix-budget mono-num"><i class="budget-coin" aria-hidden="true">$</i>Budget ${stage.B.toLocaleString('en-US')}</span>`,
     ];
     if (stage.b) pills.push(`<span class="mix-pill warn mono-num">${Math.round(stage.b * 100)}% bots</span>`);
     if (stage.s) pills.push(`<span class="mix-pill info mono-num">${Math.round(stage.s * 100)}% static</span>`);
@@ -1013,7 +1156,37 @@ export class GameUI {
       .join('');
   }
 
+  private renderBlueprintGate(): void {
+    if (this.game.freeMode || this.blueprintUnlocked) {
+      this.blueprintGateEl.hidden = true;
+      this.blueprintContentEl.hidden = false;
+      return;
+    }
+    this.blueprintGateEl.hidden = false;
+    this.blueprintContentEl.hidden = true;
+    if (this.blueprintConfirming) {
+      this.blueprintGateEl.innerHTML = `
+        <p class="bp-gate-msg">Are you sure you want to reveal the solution blueprint?</p>
+        <div class="bp-gate-actions">
+          <button type="button" class="btn-accent btn-xs" data-bp-yes="1">Yes, reveal</button>
+          <button type="button" class="btn-subtle btn-xs" data-bp-cancel="1">Cancel</button>
+        </div>
+      `;
+    } else if (this.hintIndex === 0) {
+      this.blueprintGateEl.innerHTML = `
+        <p class="bp-gate-msg">Use at least one <b>Hint</b> first before unlocking the solution blueprint.</p>
+        <button type="button" class="btn-subtle btn-xs" data-bp-request="1" disabled>🔒 Reveal Blueprint (use a hint first)</button>
+      `;
+    } else {
+      this.blueprintGateEl.innerHTML = `
+        <p class="bp-gate-msg">Still stuck after checking hints? You can reveal the blueprint.</p>
+        <button type="button" class="btn-subtle btn-xs" data-bp-request="1">🔓 Reveal Blueprint</button>
+      `;
+    }
+  }
+
   private syncCaseSolutionPanel(force = false): void {
+    this.renderBlueprintGate();
     const bp = getCaseBlueprint(this.game);
     const stepStates = bp.steps.map(step => isStepApplied(this.game, step));
     const sig = `${bp.patternName}|${stepStates.map(v => (v ? 1 : 0)).join('')}|${this.game.cst}`;
@@ -1077,11 +1250,8 @@ export class GameUI {
       tone === 'ok'
         ? 'Flow OK'
         : tone === 'error'
-          ? (() => {
-              const count = issues.filter(i => i.level === 'error').length;
-              return count === 1 ? '1 Flow Issue' : `${count} Flow Issues`;
-            })()
-          : `${issues.length} Check`;
+          ? (issues.length === 1 ? '1 Flow Issue' : `${issues.length} Flow Issues`)
+          : (issues.length === 1 ? '1 Flow Check' : `${issues.length} Flow Checks`);
     this.flowPanelTitleEl.textContent =
       issues.length === 0 ? 'Architecture Flow · Healthy' : `Flow Check (${issues.length})`;
 
@@ -1100,7 +1270,6 @@ export class GameUI {
           </div>
           <p>${issue.why}</p>
           <small><b>Fix:</b> ${issue.fix}</small>
-          ${issue.flip && issue.edge ? `<div class="flow-item-actions"><button type="button" data-flow-flip="${index}">⇄ Reverse wire</button></div>` : ''}
         </div>`
       )
       .join('');
@@ -1115,7 +1284,7 @@ export class GameUI {
     `;
   }
 
-  syncInspector(selected: SimNode | null): void {
+  syncInspector(selected: SimNode | null, switchTab = true): void {
     this.selected = selected;
     if (!selected || !this.game.N.includes(selected)) {
       this.selected = null;
@@ -1125,7 +1294,7 @@ export class GameUI {
       return;
     }
 
-    this.setRightTab('inspector');
+    if (switchTab) this.setRightTab('inspector');
     const def = TY[selected.t];
     const cap = this.game.capOf(selected);
     const capText = Number.isFinite(cap) ? `${Math.round(cap).toLocaleString('en-US')} RPS` : 'Unlimited';
@@ -1212,7 +1381,7 @@ export class GameUI {
         <span class="insp-ico-box" style="--c:${brand.accent}">${renderNodeSvg(selected.t)}</span>
         <div>
           <h3>${def.n}</h3>
-          <small class="mono-num">${brand.label} · Cost ${this.game.costOf(selected).toLocaleString('en-US')} · Cap ${capText}</small>
+          <small class="mono-num">${brand.label} · <span class="budget-chip"><i class="budget-coin budget-coin-sm" aria-hidden="true">$</i>${this.game.costOf(selected).toLocaleString('en-US')}</span> · Cap ${capText}</small>
         </div>
       </div>
       <div class="insp-diag">
@@ -1287,6 +1456,10 @@ export class GameUI {
       this.cstEl.textContent = 'UNLIMITED';
       this.bbEl.style.width = '100%';
       this.bbEl.style.background = 'var(--bad)';
+    } else if (this.game.freeMode) {
+      this.cstEl.textContent = `${this.game.cst.toLocaleString('en-US')} / ∞`;
+      this.bbEl.style.width = '100%';
+      this.bbEl.style.background = 'var(--gold)';
     } else {
       this.cstEl.textContent = `${this.game.cst.toLocaleString('en-US')} / ${stage.B.toLocaleString('en-US')}`;
       this.bbEl.style.width = `${clamp((this.game.cst / stage.B) * 100, 0, 100)}%`;

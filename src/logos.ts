@@ -24,7 +24,7 @@ export const NODE_BRAND: Record<NodeTypeId, LogoBrand> = {
   redis: { file: 'redis.svg', label: 'Redis', accent: '#FF4438' },
   kafka: { file: 'kafka.svg', label: 'Apache Kafka', accent: '#D7DBE2' },
   ch: { file: 'vitess.svg', label: 'Vitess', accent: '#F16728' },
-  cb: { file: 'hystrix.png', label: 'Hystrix', accent: '#FFB454' },
+  cb: { file: 'hystrix.svg', label: 'Hystrix', accent: '#FFB454' },
   db: { file: 'postgresql.svg', label: 'PostgreSQL', accent: '#4169E1' },
   rep: { file: 'postgresql.svg', label: 'PostgreSQL', accent: '#4E9EE8' },
 };
@@ -50,7 +50,7 @@ const BRAND = {
   sqlserver: { file: 'sqlserver.svg', label: 'SQL Server', accent: '#CC292B' },
   vitess: { file: 'vitess.svg', label: 'Vitess', accent: '#F16728' },
   mongodb: { file: 'mongodb.svg', label: 'MongoDB', accent: '#00ED64' },
-  hystrix: { file: 'hystrix.png', label: 'Hystrix', accent: '#FFB454' },
+  hystrix: { file: 'hystrix.svg', label: 'Hystrix', accent: '#FFB454' },
 } satisfies Record<string, LogoBrand>;
 
 /** Match the example names in TY[...].examples to their real app logos. */

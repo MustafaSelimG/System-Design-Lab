@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyFullCaseSolution } from '../src/case-solutions.ts';
 import { findSnapTarget } from '../src/connection.ts';
-import { ST } from '../src/constants.ts';
+import { LN, ST } from '../src/constants.ts';
 import { SCENARIO_POOL } from '../src/scenarios.ts';
 import { Game } from '../src/sim.ts';
 
@@ -42,6 +42,57 @@ describe('Direction-agnostic wiring (smartConnect)', () => {
     expect(res4?.flipped).toBe(true);
     expect(res4?.edge.a).toBe(lb);
     expect(res4?.edge.b).toBe(api);
+  });
+
+  it('routes middleware and resilience chains cleanly in either drag direction without false errors', () => {
+    expect(LN).toEqual(['User', 'Edge', 'Gateway', 'Compute', 'Middleware', 'Data']);
+
+    const game = new Game();
+    game.setGodMode(true);
+    const client = game.N[0];
+    const db = game.N[1];
+    const lb = game.mk('lb', 270);
+    const api = game.mk('api', 270);
+    const redis = game.mk('redis', 140);
+    const kafka = game.mk('kafka', 400);
+    const cb = game.mk('cb', 270);
+    const ch = game.mk('ch', 270);
+
+    expect(game.smartConnect(client, lb)?.advice).toBeUndefined();
+    expect(game.smartConnect(lb, api)?.advice).toBeUndefined();
+    expect(game.smartConnect(api, redis)?.advice).toBeUndefined();
+    expect(game.smartConnect(api, kafka)?.advice).toBeUndefined();
+
+    // Dragging backwards from Circuit Breaker to Redis/Kafka auto-orients into Redis/Kafka -> CB
+    const rToCb = game.smartConnect(cb, redis);
+    expect(rToCb?.flipped).toBe(true);
+    expect(rToCb?.edge.a).toBe(redis);
+    expect(rToCb?.edge.b).toBe(cb);
+    expect(rToCb?.advice).toBeUndefined();
+
+    const kToCb = game.smartConnect(cb, kafka);
+    expect(kToCb?.flipped).toBe(true);
+    expect(kToCb?.edge.a).toBe(kafka);
+    expect(kToCb?.edge.b).toBe(cb);
+    expect(kToCb?.advice).toBeUndefined();
+
+    const cbToCh = game.smartConnect(ch, cb);
+    expect(cbToCh?.flipped).toBe(true);
+    expect(cbToCh?.edge.a).toBe(cb);
+    expect(cbToCh?.edge.b).toBe(ch);
+    expect(cbToCh?.advice).toBeUndefined();
+
+    const chToDb = game.smartConnect(db, ch);
+    expect(chToDb?.flipped).toBe(true);
+    expect(chToDb?.edge.a).toBe(ch);
+    expect(chToDb?.edge.b).toBe(db);
+    expect(chToDb?.advice).toBeUndefined();
+
+    const errors = game.checkFlow().filter(issue => issue.level === 'error');
+    expect(errors).toEqual([]);
+
+    // Upstream gateway calling data directly still warns
+    expect(game.smartConnect(lb, db)?.advice).toBeDefined();
   });
 });
 

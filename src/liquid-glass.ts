@@ -25,9 +25,9 @@ const GLASS_SELECTOR = [
 ].join(',');
 
 /**
- * Tracks the pointer over glass surfaces and exposes it as --mx / --my so the
- * CSS specular sheen follows the cursor. One rAF per frame, no layout reads
- * beyond the hovered element's rect.
+ * Tracks the pointer over glass surfaces and exposes pixel coordinates (--mx / --my)
+ * plus hover state (--lg-hover) across all hovered glass ancestors so the specular
+ * reflection stays crisp, proportional, and cleanly fades out on pointer leave.
  */
 export function mountLiquidGlass(): void {
   if (typeof window === 'undefined') return;
@@ -35,31 +35,59 @@ export function mountLiquidGlass(): void {
   if (window.matchMedia('(pointer: coarse)').matches) return;
 
   let frame = 0;
-  let pending: { el: HTMLElement; x: number; y: number } | null = null;
+  let lastClientX = 0;
+  let lastClientY = 0;
+  let lastTarget: Element | null = null;
+  const activeEls = new Set<HTMLElement>();
+
+  const clearInactive = (nextEls: Set<HTMLElement>): void => {
+    for (const prev of activeEls) {
+      if (!nextEls.has(prev)) {
+        prev.style.setProperty('--lg-hover', '0');
+        activeEls.delete(prev);
+      }
+    }
+  };
 
   const flush = (): void => {
     frame = 0;
-    if (!pending) return;
-    const { el, x, y } = pending;
-    el.style.setProperty('--mx', `${x.toFixed(1)}%`);
-    el.style.setProperty('--my', `${y.toFixed(1)}%`);
-    pending = null;
+    const nextEls = new Set<HTMLElement>();
+    let cur: Element | null = lastTarget;
+    while (cur) {
+      const glass = cur.closest<HTMLElement>(GLASS_SELECTOR);
+      if (!glass) break;
+      nextEls.add(glass);
+      cur = glass.parentElement;
+    }
+
+    clearInactive(nextEls);
+
+    for (const el of nextEls) {
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) continue;
+      el.style.setProperty('--mx', `${(lastClientX - r.left).toFixed(1)}px`);
+      el.style.setProperty('--my', `${(lastClientY - r.top).toFixed(1)}px`);
+      el.style.setProperty('--lg-hover', '1');
+      activeEls.add(el);
+    }
   };
 
   document.addEventListener(
     'pointermove',
     e => {
-      const target = e.target instanceof Element ? e.target : null;
-      const el = target?.closest<HTMLElement>(GLASS_SELECTOR) ?? null;
-      if (!el) return;
-      const r = el.getBoundingClientRect();
-      if (r.width <= 0 || r.height <= 0) return;
-      pending = {
-        el,
-        x: ((e.clientX - r.left) / r.width) * 100,
-        y: ((e.clientY - r.top) / r.height) * 100,
-      };
+      lastTarget = e.target instanceof Element ? e.target : null;
+      lastClientX = e.clientX;
+      lastClientY = e.clientY;
       if (!frame) frame = requestAnimationFrame(flush);
+    },
+    { passive: true }
+  );
+
+  document.addEventListener(
+    'pointerleave',
+    () => {
+      lastTarget = null;
+      clearInactive(new Set());
     },
     { passive: true }
   );

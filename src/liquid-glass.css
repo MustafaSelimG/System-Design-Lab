@@ -22,6 +22,7 @@
   --lg-top: rgba(255, 255, 255, 0.085);
   --lg-bottom: rgba(255, 255, 255, 0.015);
   --lg-sheen: rgba(255, 255, 255, 0.16);
+  --lg-sheen-op: 0.14;
   --lg-edge: rgba(255, 255, 255, 0.13);
   --lg-inset: rgba(255, 255, 255, 0.22);
   --lg-drop: rgba(2, 6, 16, 0.6);
@@ -44,6 +45,7 @@
   --lg-top: rgba(255, 255, 255, 0.7);
   --lg-bottom: rgba(255, 255, 255, 0.3);
   --lg-sheen: rgba(255, 255, 255, 0.9);
+  --lg-sheen-op: 0.55;
   --lg-edge: rgba(255, 255, 255, 0.8);
   --lg-inset: rgba(255, 255, 255, 0.95);
   --lg-drop: rgba(60, 70, 110, 0.22);
@@ -132,7 +134,7 @@ body::before {
 .lab-gate,
 .lab-kpis > div {
   background:
-    radial-gradient(120% 90% at var(--mx, 30%) var(--my, 0%), var(--lg-sheen), transparent 55%),
+    radial-gradient(220px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, calc(var(--lg-sheen-op, 0.14) * var(--lg-hover, 0))), transparent 70%),
     linear-gradient(160deg, var(--lg-top), var(--lg-bottom)),
     var(--lg-fill);
   -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(180%);
@@ -340,6 +342,213 @@ button:active:not(:disabled) {
 
 .toast.on {
   animation: lg-rise 0.5s var(--lg-spring) both;
+}
+
+.toast {
+  color: var(--fg);
+}
+
+.scale-btn {
+  white-space: nowrap;
+}
+
+.pal-cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--gold-hi);
+  font-weight: 700;
+}
+
+[data-theme='light'] .pal-cost {
+  color: #92400e;
+}
+
+.budget-coin-sm {
+  width: 12px;
+  height: 12px;
+  margin-right: 1px;
+  font-size: 8.5px;
+}
+
+[data-theme='light'] img[data-logo='kafka'] {
+  filter: invert(0.84);
+}
+
+/* ---- Free Mode, Blueprint Gate & Profile Badges -------------------------- */
+
+#freeModeBtn.on {
+  border-color: rgba(56, 189, 248, 0.65);
+  background: rgba(56, 189, 248, 0.16);
+  color: var(--link);
+}
+
+.free-mode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  font-size: 12px;
+}
+
+.free-mode-bar label {
+  font-weight: 600;
+  color: var(--mut);
+}
+
+.free-mode-bar select {
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--fg);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.blueprint-gate {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px dashed var(--border-strong);
+  background: var(--surface-muted);
+}
+
+.bp-gate-msg {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--mut);
+}
+
+.bp-gate-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.profile-modal-card {
+  width: min(720px, 94vw);
+}
+
+.profile-body {
+  display: grid;
+  gap: 16px;
+  overflow-y: auto;
+  max-height: 70vh;
+}
+
+.profile-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 10px;
+}
+
+.profile-stat {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  display: grid;
+  gap: 4px;
+}
+
+.profile-stat small {
+  font-size: 11px;
+  color: var(--mut);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.profile-stat strong {
+  font-size: 14px;
+  color: var(--fg);
+}
+
+.badge-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.badge-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+}
+
+.badge-card.locked {
+  opacity: 0.55;
+}
+
+.badge-card.earned.tier-bronze {
+  border-color: rgba(217, 119, 6, 0.55);
+  background: rgba(217, 119, 6, 0.09);
+}
+
+.badge-card.earned.tier-silver {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: rgba(56, 189, 248, 0.09);
+}
+
+.badge-card.earned.tier-gold {
+  border-color: rgba(250, 204, 21, 0.65);
+  background: rgba(250, 204, 21, 0.11);
+}
+
+.badge-ico {
+  font-size: 22px;
+  line-height: 1;
+  padding-top: 2px;
+}
+
+.badge-info {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.badge-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.badge-title-row strong {
+  font-size: 13px;
+  color: var(--fg);
+}
+
+.badge-tier {
+  font: 700 10px/1 var(--mono);
+  padding: 3px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  color: var(--mut);
+}
+
+.badge-card.earned.tier-gold .badge-tier {
+  color: var(--gold-hi);
+  border-color: var(--gold-line);
+}
+
+.badge-info p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--mut);
 }
 
 .modal-backdrop.on,

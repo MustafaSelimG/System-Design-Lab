@@ -1,7 +1,7 @@
 import type { HintStep, NodeTypeDef, NodeTypeId, Stage } from './types.ts';
 
 export const LX = [80, 240, 400, 560, 720, 880];
-export const LN = ['User', 'Edge', 'Gateway', 'Compute', 'Cache · Queue · CB', 'Data'];
+export const LN = ['User', 'Edge', 'Gateway', 'Compute', 'Middleware', 'Data'];
 
 /** which of the 6 layers each node type belongs to */
 export const LY: Record<NodeTypeId, number> = {

@@ -11,10 +11,9 @@ export interface FlowIssue {
   fix: string;
   nodeId?: number;
   edge?: SimEdge;
-  flip?: boolean;
 }
 
-const DATA_TYPES = new Set(['db', 'rep', 'nosql', 'obj', 'search']);
+const DATA_TYPES = new Set(['db', 'rep']);
 
 export function checkFlow(game: Game): FlowIssue[] {
   const issues: FlowIssue[] = [];
@@ -49,7 +48,6 @@ export function checkFlow(game: Game): FlowIssue[] {
       fix: advice.suggestion,
       nodeId: edge.a.id,
       edge,
-      flip: advice.flip,
     });
   }
 
@@ -87,8 +85,8 @@ export function checkFlow(game: Game): FlowIssue[] {
     issues.push({
       level: 'warning',
       title: 'No persistent data path reached',
-      why: 'Requests do not reach a database, object store, or search index.',
-      fix: 'Connect compute or caching to a data store.',
+      why: 'Requests do not reach a database or read replica.',
+      fix: 'Connect compute, caching, or async queues to a data store.',
     });
   }
 

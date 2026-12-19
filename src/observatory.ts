@@ -5,7 +5,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { LX, LY, TY, UN } from './constants.ts';
+import { LN, LX, LY, TY, UN } from './constants.ts';
 import { NODE_BRAND, drawLogoContained, getLogoImage, onLogosLoaded, renderNodeSvg } from './logos.ts';
 import { accentForType, buildNodeHardware, type NodeRig } from './node-models.ts';
 import { scalingTag } from './scaling.ts';
@@ -69,7 +69,7 @@ const LAYER_H = 6.2;
 const LAYER_Y = -0.35;
 const LAYER_Z = -0.85;
 const LAYER_ACCENTS = ['#818cf8', '#38bdf8', '#22d3ee', '#34d399', '#fbbf24', '#f472b6'];
-const LAYER_NAMES = ['USER', 'EDGE', 'GATEWAY', 'COMPUTE', 'CACHE', 'DATA'];
+const LAYER_NAMES = LN.map(name => name.toUpperCase());
 const TONE_HEX: Record<Tone, number> = {
   idle: 0x5b6c94,
   fine: 0x34d399,
@@ -86,10 +86,10 @@ const TONE_CSS: Record<Tone, string> = {
 };
 const NODE_SHORT: Partial<Record<NodeTypeId, string>> = {
   ch: 'Hash Router',
-  cb: 'Circuit Br.',
-  lb: 'Load Bal.',
-  rl: 'Rate Lim.',
-  rep: 'Replica',
+  cb: 'Circuit Breaker',
+  lb: 'Load Balancer',
+  rl: 'Rate Limiter',
+  rep: 'Read Replica',
   api: 'API Service',
   redis: 'Redis Cache',
 };
@@ -557,24 +557,24 @@ export class ObservatoryScene {
     under.position.set(1, -5, 5);
     this.scene.add(under);
 
-    // Stars
-    const starCount = this.isMobile ? 260 : 780;
+    // Bounded starfield & stage backdrop behind the 6-layer arena
+    const starCount = this.isMobile ? 90 : 160;
     const starGeo = new THREE.BufferGeometry();
     const pos = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
-      pos[i * 3] = (Math.random() - 0.5) * 54;
-      pos[i * 3 + 1] = (Math.random() - 0.5) * 30;
-      pos[i * 3 + 2] = -4 - Math.random() * 24;
+      pos[i * 3] = (Math.random() - 0.5) * 16;
+      pos[i * 3 + 1] = (Math.random() - 0.5) * 8.5 + 0.2;
+      pos[i * 3 + 2] = -1.6 - Math.random() * 4.5;
     }
     starGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.scene.add(
       new THREE.Points(
         starGeo,
         new THREE.PointsMaterial({
-          color: 0xa9d4ff,
-          size: 0.06,
+          color: 0x9ecbff,
+          size: 0.055,
           transparent: true,
-          opacity: 0.48,
+          opacity: 0.38,
           depthWrite: false,
           fog: false,
           sizeAttenuation: true,
@@ -582,13 +582,33 @@ export class ObservatoryScene {
       )
     );
 
-    // Aurora glow blobs behind the observatory
+    const stageW = 14.8;
+    const stageH = 7.4;
+    const backdrop = new THREE.Mesh(
+      new THREE.PlaneGeometry(stageW, stageH),
+      new THREE.MeshBasicMaterial({
+        color: 0x07122a,
+        transparent: true,
+        opacity: 0.55,
+        depthWrite: false,
+      })
+    );
+    backdrop.position.set(0, LAYER_Y, LAYER_Z - 0.55);
+    backdrop.renderOrder = -6;
+    this.scene.add(backdrop);
+
+    const backdropFrame = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(stageW, stageH, 0.02)),
+      new THREE.LineBasicMaterial({ color: 0x26457d, transparent: true, opacity: 0.42 })
+    );
+    backdropFrame.position.set(0, LAYER_Y, LAYER_Z - 0.54);
+    this.scene.add(backdropFrame);
+
+    // Bounded aurora glow contained within the layer arena
     const auroraDefs: Array<{ c: number; x: number; y: number; z: number; s: number; o: number }> = [
-      { c: 0x2f7fff, x: -8.5, y: 2.6, z: -10, s: 15, o: 0.05 },
-      { c: 0x19d3ff, x: 7.5, y: 1.2, z: -11, s: 16, o: 0.042 },
-      { c: 0x8b5cf6, x: -2.5, y: -1.5, z: -12, s: 16, o: 0.048 },
-      { c: 0xff5fa2, x: 4.5, y: -3.0, z: -9, s: 11, o: 0.024 },
-      { c: 0x2563eb, x: 0.5, y: 4.5, z: -13, s: 18, o: 0.036 },
+      { c: 0x2f7fff, x: -4.2, y: 1.4, z: -2.2, s: 7.5, o: 0.055 },
+      { c: 0x19d3ff, x: 4.0, y: 0.8, z: -2.4, s: 7.8, o: 0.045 },
+      { c: 0x8b5cf6, x: 0.0, y: -0.6, z: -2.6, s: 8.5, o: 0.045 },
     ];
     for (const d of auroraDefs) {
       const sp = new THREE.Sprite(
@@ -603,25 +623,40 @@ export class ObservatoryScene {
         })
       );
       sp.position.set(d.x, d.y, d.z);
-      sp.scale.set(d.s, d.s * 0.72, 1);
+      sp.scale.set(d.s, d.s * 0.65, 1);
       sp.renderOrder = -8;
       this.scene.add(sp);
       this.auroraSprites.push({ sprite: sp, baseY: d.y, phase: Math.random() * 6.28 });
     }
 
-    // Floor
+    // Bounded stage deck & quiet obsidian outer floor
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(80, 54),
-      new THREE.MeshStandardMaterial({ color: 0x040818, roughness: 0.52, metalness: 0.45, envMapIntensity: 0.35 })
+      new THREE.MeshStandardMaterial({ color: 0x03050c, roughness: 0.72, metalness: 0.25, envMapIntensity: 0.15 })
     );
     floor.rotation.x = -Math.PI / 2;
-    floor.position.set(0, -3.42, -1);
+    floor.position.set(0, -3.45, -1);
     this.scene.add(floor);
 
-    const grid = new THREE.GridHelper(80, 64, 0x1a3164, 0x0a1632);
-    grid.position.set(0, -3.41, -1);
+    const deck = new THREE.Mesh(
+      new THREE.BoxGeometry(stageW, 0.12, 4.4),
+      new THREE.MeshStandardMaterial({ color: 0x071126, roughness: 0.45, metalness: 0.5, envMapIntensity: 0.4 })
+    );
+    deck.position.set(0, -3.4, 0.35);
+    this.scene.add(deck);
+
+    const deckFrame = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(stageW, 0.12, 4.4)),
+      new THREE.LineBasicMaterial({ color: 0x26457d, transparent: true, opacity: 0.55 })
+    );
+    deckFrame.position.copy(deck.position);
+    this.scene.add(deckFrame);
+
+    const grid = new THREE.GridHelper(14.6, 18, 0x1e3b76, 0x0d1f44);
+    grid.position.set(0, -3.33, 0.35);
+    grid.scale.set(1, 1, 4.2 / 14.6);
     (grid.material as THREE.Material).transparent = true;
-    (grid.material as THREE.Material).opacity = 0.3;
+    (grid.material as THREE.Material).opacity = 0.42;
     this.scene.add(grid);
   }
 
@@ -830,7 +865,7 @@ export class ObservatoryScene {
     ctx.fillStyle = open ? hexToRgba(accent, 0.32) : 'rgba(120, 135, 170, 0.16)';
     ctx.fillText(String(index + 1).padStart(2, '0'), 20, 30);
     ctx.font = `700 18px ${FONT_MONO}`;
-    ctx.fillStyle = open ? hexToRgba(accent, 0.85) : 'rgba(135, 148, 180, 0.45)';
+    ctx.fillStyle = open ? hexToRgba(accent, 0.88) : 'rgba(186, 200, 232, 0.72)';
     ctx.fillText(open ? 'LAYER · ONLINE' : 'LAYER · LOCKED', 24, 134);
 
     // Type list in this layer
@@ -897,16 +932,16 @@ export class ObservatoryScene {
       const label = NODE_SHORT[t] ?? def.n;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'alphabetic';
-      ctx.font = `600 19px ${FONT_DISP}`;
-      ctx.fillStyle = on ? '#eef4ff' : 'rgba(155, 165, 190, 0.55)';
-      ctx.fillText(label, 68, y + 21);
+      ctx.font = `600 16.5px ${FONT_DISP}`;
+      ctx.fillStyle = on ? '#eef4ff' : 'rgba(192, 204, 228, 0.78)';
+      ctx.fillText(label, 68, y + 21, W - (on ? 92 : 132));
       ctx.font = `700 10px ${FONT_MONO}`;
-      ctx.fillStyle = on ? hexToRgba(brand.accent, 0.95) : 'rgba(145, 157, 188, 0.5)';
-      ctx.fillText(brand.label.toUpperCase(), 68, y + 35);
+      ctx.fillStyle = on ? hexToRgba(brand.accent, 0.95) : 'rgba(170, 184, 214, 0.72)';
+      ctx.fillText(brand.label.toUpperCase(), 68, y + 35, W - (on ? 92 : 132));
       if (!on) {
         ctx.textAlign = 'right';
         ctx.font = `700 11px ${FONT_MONO}`;
-        ctx.fillStyle = 'rgba(155, 165, 190, 0.5)';
+        ctx.fillStyle = 'rgba(186, 200, 232, 0.72)';
         ctx.fillText('LOCK', W - 26, y + 25);
       }
       ctx.textBaseline = 'top';

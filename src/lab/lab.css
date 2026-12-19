@@ -62,7 +62,7 @@
 }
 
 .lab-step:disabled {
-  opacity: 0.4;
+  opacity: 0.65;
   cursor: not-allowed;
 }
 
@@ -179,9 +179,9 @@
   border: 1px solid #1f2d48;
   border-radius: 14px;
   padding: 18px;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 10px;
-  align-content: start;
 }
 
 .lab-card h2 {
@@ -205,6 +205,11 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+
+.lab-card-foot {
+  margin-top: auto;
+  padding-top: 4px;
 }
 
 .lab-card-foot span {

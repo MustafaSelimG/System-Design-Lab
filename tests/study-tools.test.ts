@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
+import { architectRank, evaluateEarnedBadges, recordCaseCompletion } from '../src/badges.ts';
+import { TY } from '../src/constants.ts';
 import { Game } from '../src/sim.ts';
+import type { NodeTypeId } from '../src/types.ts';
 import { estimate, ESTIMATE_DEFAULTS } from '../src/estimator.ts';
 import { GLOSSARY, filterGlossary, highlightTerms } from '../src/glossary.ts';
 import { KNOWLEDGE_GUIDE, PILLAR_SCENARIOS } from '../src/knowledge.ts';
@@ -111,5 +114,58 @@ describe('fault injection', () => {
     expect(g.trySetScale(api, 1, 0)).toBe(true);
     expect(api.f).toBe(1);
     expect(g.capOf(api)).toBe(0);
+  });
+});
+
+describe('free mode sandbox', () => {
+  it('unlocks all components, removes budget limits, and runs traffic freely', () => {
+    const g = new Game();
+    g.loadFreeMode(25000);
+    expect(g.freeMode).toBe(true);
+    expect(g.S.r).toBe(25000);
+
+    for (const type of Object.keys(TY) as NodeTypeId[]) {
+      expect(g.unlocked(type), type).toBe(true);
+      expect(g.canAdd(type), type).toBe(true);
+    }
+
+    const api = g.tryMk('api', 270)!;
+    const cdn = g.tryMk('cdn', 180)!;
+    const cb = g.tryMk('cb', 270)!;
+    expect(api).toBeTruthy();
+    expect(cdn).toBeTruthy();
+    expect(cb).toBeTruthy();
+
+    g.setFreeModeRps(50000);
+    expect(g.S.r).toBe(50000);
+    expect(g.startTraffic()).toBe(true);
+    for (let i = 0; i < 50; i++) g.tick(0.1);
+    expect(g.won).toBe(false);
+    expect(g.lives).toBe(3);
+  });
+});
+
+describe('badges & architect profile', () => {
+  it('awards badges for first solve, no-blueprint solve, milestones, and 1M RPS', () => {
+    let state = { solvedCases: [] as string[], cleanSolves: [] as string[], badges: [] as string[] };
+    const r1 = recordCaseCompletion(state, 'campaign-0', false);
+    state = r1.next;
+    expect(r1.newlyEarned.map(b => b.id)).toContain('first-solve');
+    expect(r1.newlyEarned.map(b => b.id)).toContain('no-blueprint');
+
+    const r2 = recordCaseCompletion(state, 'campaign-7', true);
+    state = r2.next;
+    expect(r2.newlyEarned.map(b => b.id)).toContain('million-rps');
+
+    const badges = evaluateEarnedBadges({
+      solvedCases: ['campaign-0', 'campaign-1', 'campaign-4', 'campaign-6', 'campaign-7', 'a', 'b', 'c'],
+      cleanSolves: ['campaign-0', 'a', 'b', 'c', 'd'],
+    });
+    expect(badges).toContain('cache-master');
+    expect(badges).toContain('resilience-shield');
+    expect(badges).toContain('case-explorer-3');
+    expect(badges).toContain('case-master-8');
+    expect(badges).toContain('clean-streak-5');
+    expect(architectRank(badges.length, 8)).toBe('Distinguished Architect');
   });
 });

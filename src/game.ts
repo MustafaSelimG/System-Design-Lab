@@ -206,14 +206,6 @@ export function bootstrapGame(embed: boolean): void {
       input.select(null);
       input.selectEdge(null);
     },
-    onFlipEdge: edge => {
-      if (game.flipEdge(edge)) {
-        audio.play('link');
-        ui.toast('⇄ Connection direction reversed.');
-      } else {
-        ui.toast('Cannot reverse this wire (Users cannot be a target or duplicate edge).');
-      }
-    },
     onDeleteEdge: edge => {
       game.removeEdge(edge);
       input.selectEdge(null);
@@ -274,7 +266,7 @@ export function bootstrapGame(embed: boolean): void {
     inspTimer += dt;
     if (inspTimer >= 0.25) {
       inspTimer = 0;
-      if (input.selected) ui.syncInspector(input.selected);
+      if (input.selected) ui.syncInspector(input.selected, false);
     }
 
     window.requestAnimationFrame(frame);

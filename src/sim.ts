@@ -30,6 +30,25 @@ export interface GameCallbacks {
  * Framework-free by design: a renderer (three.js, canvas2d, or a test) drives it
  * by calling tick(dt) at a fixed step and reading the public fields back out.
  */
+const FREE_MODE_STAGE: Stage = {
+  id: 'free-mode',
+  t: 'Free Mode',
+  c: 'Sandbox · All Components',
+  r: 10000,
+  B: 999999,
+  l: 'All components unlocked',
+  rd: 0.7,
+  sp: 1,
+  sec: 9999,
+  p: 'All 11 components unlocked with unlimited budget. Build, wire, and stress-test any architecture freely.',
+  unlocks: ['api', 'db', 'redis', 'lb', 'rep', 'rl', 'kafka', 'ch', 'cb', 'cdn'],
+  hints: [
+    { level: 'constraint', text: 'Experiment freely with any topology, traffic level, and failure injection.' },
+    { level: 'tradeoff', text: 'Watch how caches, queues, replicas, and circuit breakers shift utilization and p95 latency.' },
+    { level: 'direction', text: 'Use Tidy to align layers or Flow Check to inspect your wiring.' },
+  ],
+};
+
 export class Game {
   N: SimNode[] = [];
   E: SimEdge[] = [];
@@ -37,6 +56,7 @@ export class Game {
   si = 0;
   S: Stage = ST[0];
   scenarioId: string | null = null;
+  freeMode = false;
 
   /** traffic ramp target / current / effective-after-spike-multiplier */
   tgt = 0;
@@ -77,12 +97,31 @@ export class Game {
   }
 
   get scenarioTitle(): string {
+    if (this.freeMode) return 'Free Mode · Sandbox';
     return this.scenarioId ? findScenario(this.scenarioId)?.title ?? 'Scenario' : 'Viber 27 · Campaign';
+  }
+
+  loadFreeMode(rps = 10000): void {
+    this.freeMode = true;
+    this.scenarioId = null;
+    this.si = 0;
+    this.S = { ...FREE_MODE_STAGE, r: Math.max(100, rps) };
+    this.resetRuntime();
+    this.lives = 3;
+    this.initBoard();
+  }
+
+  setFreeModeRps(rps: number): void {
+    if (!this.freeMode) return;
+    const next = clamp(Math.round(rps), 100, 1000000);
+    this.S = { ...this.S, r: next };
+    if (this.run) this.tgt = next;
   }
 
   loadScenario(id: string): boolean {
     const scenario = findScenario(id);
     if (!scenario) return false;
+    this.freeMode = false;
     this.scenarioId = id;
     this.si = 0;
     this.S = scenario.stage;
@@ -93,6 +132,7 @@ export class Game {
   }
 
   loadV1(): void {
+    this.freeMode = false;
     this.scenarioId = null;
     this.si = 0;
     this.S = ST[0];
@@ -158,6 +198,7 @@ export class Game {
     if (this.connectionAdvice(a, b)?.flip) return true;
     if (a.t === 'rl' && b.t === 'cdn') return true;
     if ((a.t === 'ch' || a.t === 'cb') && (b.t === 'redis' || b.t === 'kafka')) return true;
+    if (a.t === 'ch' && b.t === 'cb') return true;
     if (a.t === 'rep' && b.t === 'db') return true;
     return LY[a.t] > LY[b.t];
   }
@@ -246,10 +287,11 @@ export class Game {
   }
 
   canAdd(t: NodeTypeId): boolean {
-    return this.godMode || this.totalCost() + TY[t].cost <= this.S.B;
+    return this.godMode || this.freeMode || this.totalCost() + TY[t].cost <= this.S.B;
   }
 
   unlocked(t: NodeTypeId): boolean {
+    if (this.freeMode) return true;
     if (this.S.unlocks) return this.S.unlocks.includes(t);
     return t === 'client' || this.si >= UN[t];
   }
@@ -268,21 +310,6 @@ export class Game {
 
   suggestFix(n: SimNode): FixSuggestion | undefined {
     return TY[n.t].fixes?.[0];
-  }
-
-  /** Reverse an edge's direction when a wire was dragged backwards. */
-  flipEdge(edge: SimEdge): boolean {
-    if (!this.E.includes(edge)) return false;
-    const nextFrom = edge.b;
-    const nextTo = edge.a;
-    if (nextTo.t === 'client') return false;
-    if (this.E.some(other => other !== edge && other.a === nextFrom && other.b === nextTo)) {
-      return false;
-    }
-    edge.a = nextFrom;
-    edge.b = nextTo;
-    edge.f = 0;
-    return true;
   }
 
   /** Apply a one-click fix suggestion from the inspector/flow checker. */
@@ -327,7 +354,7 @@ export class Game {
     const nextK = Math.round(clamp(k, 1, 60));
     const nextCost = TY[n.t].cost * nextK * (big ? 3.5 : 1);
     const projectedCost = this.totalCost() - this.costOf(n) + nextCost;
-    return this.godMode || projectedCost <= this.S.B;
+    return this.godMode || this.freeMode || projectedCost <= this.S.B;
   }
 
   trySetScale(n: SimNode, k: number, big: 0 | 1): boolean {
@@ -335,7 +362,7 @@ export class Game {
     const nextK = Math.round(clamp(k, 1, 60));
     const nextCost = TY[n.t].cost * nextK * (big ? 3.5 : 1);
     const projectedCost = this.totalCost() - this.costOf(n) + nextCost;
-    if (!this.godMode && projectedCost > this.S.B) return false;
+    if (!this.godMode && !this.freeMode && projectedCost > this.S.B) return false;
 
     n.k = nextK;
     n.f = Math.min(n.f, nextK);
@@ -445,8 +472,8 @@ export class Game {
     this.lat = 18 + 4 * active + 70 * Math.min(peakUtil, 1) / (1 - Math.min(peakUtil, .96));
     this.cst = this.N.reduce((a, n) => a + this.costOf(n), 0);
 
-    // God mode is a diagnostic view: it shows a failing system but never costs a life or ends the run.
-    if (!this.godMode && this.run && this.R >= this.S.r * .98) {
+    // God mode and Free mode do not lose lives or auto-end the run.
+    if (!this.godMode && !this.freeMode && this.run && this.R >= this.S.r * .98) {
       const healthy = this.succ >= .97 && this.cst <= this.S.B;
       if (healthy) {
         if (this.validating) this.validation += dt;
@@ -468,7 +495,7 @@ export class Game {
         this.bad = Math.max(0, this.bad - dt);
       }
     }
-    if (!this.godMode && this.run && !this.won) {
+    if (!this.godMode && !this.freeMode && this.run && !this.won) {
       if (!this.validating && this.sus >= (this.S.sec || 8)) {
         this.validating = true;
         this.validation = 0;
