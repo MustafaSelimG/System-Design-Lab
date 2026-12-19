@@ -6,7 +6,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { LX, LY, TY, UN } from './constants.ts';
-import { NODE_LOGOS, renderNodeSvg } from './logos.ts';
+import { NODE_BRAND, drawLogoContained, getLogoImage, onLogosLoaded, renderNodeSvg } from './logos.ts';
 import { accentForType, buildNodeHardware, type NodeRig } from './node-models.ts';
 import { clamp, type Game } from './sim.ts';
 import type { NodeTypeId, SimEdge, SimNode } from './types.ts';
@@ -321,6 +321,7 @@ export class ObservatoryScene {
   private readonly edgeTime = { value: 0 };
 
   private currentGame: Game | null = null;
+  private readonly disposeLogos: () => void;
 
   constructor(container: HTMLElement) {
     this.root = container;
@@ -380,6 +381,10 @@ export class ObservatoryScene {
 
     this.buildEnvironment();
     this.buildLayers();
+    // Repaint blueprint sheets once the real brand logos finish decoding.
+    this.disposeLogos = onLogosLoaded(() => {
+      for (const lv of this.layers) lv.bpKey = '';
+    });
 
     this.packetMesh = new THREE.InstancedMesh(
       new THREE.PlaneGeometry(1, 1),
@@ -665,11 +670,11 @@ export class ObservatoryScene {
       this.scene.add(bottomBar);
 
       const bpCanvas = document.createElement('canvas');
-      bpCanvas.width = 256;
-      bpCanvas.height = 896;
+      bpCanvas.width = 512;
+      bpCanvas.height = 1792;
       const bpTex = new THREE.CanvasTexture(bpCanvas);
       bpTex.colorSpace = THREE.SRGBColorSpace;
-      bpTex.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+      bpTex.anisotropy = Math.min(16, this.renderer.capabilities.getMaxAnisotropy());
       const blueprint = new THREE.Mesh(
         new THREE.PlaneGeometry(1.88, 6.14),
         new THREE.MeshBasicMaterial({
@@ -769,10 +774,20 @@ export class ObservatoryScene {
   private paintBlueprint(lv: LayerVisual, index: number, open: boolean, game: Game): void {
     const ctx = lv.bpCanvas.getContext('2d');
     if (!ctx) return;
-    const W = lv.bpCanvas.width;
-    const H = lv.bpCanvas.height;
+    const S = 2;
+    const W = lv.bpCanvas.width / S;
+    const H = lv.bpCanvas.height / S;
     const accent = LAYER_ACCENTS[index];
+    ctx.save();
+    ctx.setTransform(S, 0, 0, S, 0, 0);
     ctx.clearRect(0, 0, W, H);
+
+    // Soft accent wash at the top of the sheet
+    const wash = ctx.createLinearGradient(0, 0, 0, H * 0.55);
+    wash.addColorStop(0, hexToRgba(accent, open ? 0.14 : 0.035));
+    wash.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = wash;
+    ctx.fillRect(0, 0, W, H);
 
     // Faint technical grid
     ctx.lineWidth = 1;
@@ -836,38 +851,67 @@ export class ObservatoryScene {
 
     for (const t of types) {
       const def = TY[t];
+      const brand = NODE_BRAND[t];
       const on = open && (t === 'client' || game.unlocked(t as Exclude<NodeTypeId, 'client'>));
       ctx.beginPath();
       ctx.roundRect(18, y, W - 36, rowH, 12);
-      ctx.fillStyle = on ? hexToRgba(def.c, 0.26) : 'rgba(110, 125, 160, 0.08)';
+      ctx.fillStyle = on ? hexToRgba(def.c, 0.2) : 'rgba(110, 125, 160, 0.07)';
       ctx.fill();
       ctx.lineWidth = 1.5;
-      ctx.strokeStyle = on ? hexToRgba(def.c, 0.62) : 'rgba(120, 135, 170, 0.18)';
+      ctx.strokeStyle = on ? hexToRgba(def.c, 0.58) : 'rgba(120, 135, 170, 0.16)';
       ctx.stroke();
 
-      const [lp, lc] = NODE_LOGOS[t];
-      ctx.save();
-      ctx.translate(30, y + 11);
-      ctx.scale(22 / 24, 22 / 24);
-      ctx.fillStyle = on ? lc : 'rgba(130, 142, 170, 0.5)';
-      ctx.fill(new Path2D(lp), 'evenodd');
-      ctx.restore();
+      // Real app logo tile
+      const tile = 36;
+      const tx = 22;
+      const ty = y + 4;
+      ctx.beginPath();
+      ctx.roundRect(tx, ty, tile, tile, 11);
+      ctx.fillStyle = on ? 'rgba(6, 12, 27, 0.94)' : 'rgba(8, 14, 30, 0.55)';
+      ctx.fill();
+      if (on) {
+        const glow = ctx.createRadialGradient(tx + tile / 2, ty + tile / 2, 2, tx + tile / 2, ty + tile / 2, tile * 0.62);
+        glow.addColorStop(0, hexToRgba(brand.accent, 0.24));
+        glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = glow;
+        ctx.fill();
+      }
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = on ? hexToRgba(brand.accent, 0.82) : 'rgba(120, 135, 170, 0.22)';
+      ctx.stroke();
+
+      const img = getLogoImage(brand.file);
+      if (img) {
+        ctx.save();
+        if (!on) ctx.globalAlpha = 0.36;
+        drawLogoContained(ctx, img, tx + 6, ty + 6, tile - 12, tile - 12);
+        ctx.restore();
+      } else {
+        ctx.beginPath();
+        ctx.arc(tx + tile / 2, ty + tile / 2, 8, 0, Math.PI * 2);
+        ctx.fillStyle = on ? brand.accent : 'rgba(130, 142, 170, 0.5)';
+        ctx.fill();
+      }
 
       const label = NODE_SHORT[t] ?? def.n;
-      ctx.font = `600 21px ${FONT_DISP}`;
-      ctx.fillStyle = on ? '#e8f0ff' : 'rgba(155, 165, 190, 0.55)';
-      ctx.textBaseline = 'middle';
       ctx.textAlign = 'left';
-      ctx.fillText(label, 62, y + rowH / 2 + 1);
+      ctx.textBaseline = 'alphabetic';
+      ctx.font = `600 19px ${FONT_DISP}`;
+      ctx.fillStyle = on ? '#eef4ff' : 'rgba(155, 165, 190, 0.55)';
+      ctx.fillText(label, 68, y + 21);
+      ctx.font = `700 10px ${FONT_MONO}`;
+      ctx.fillStyle = on ? hexToRgba(brand.accent, 0.95) : 'rgba(145, 157, 188, 0.5)';
+      ctx.fillText(brand.label.toUpperCase(), 68, y + 35);
       if (!on) {
         ctx.textAlign = 'right';
-        ctx.font = `700 15px ${FONT_MONO}`;
-        ctx.fillStyle = 'rgba(155, 165, 190, 0.45)';
-        ctx.fillText('LOCK', W - 30, y + rowH / 2 + 1);
+        ctx.font = `700 11px ${FONT_MONO}`;
+        ctx.fillStyle = 'rgba(155, 165, 190, 0.5)';
+        ctx.fillText('LOCK', W - 26, y + 25);
       }
       ctx.textBaseline = 'top';
       y += rowH + gap;
     }
+    ctx.restore();
     lv.bpTex.needsUpdate = true;
   }
 
@@ -1248,7 +1292,7 @@ export class ObservatoryScene {
     const label = document.createElement('div');
     label.className = 'node-label';
     label.dataset.node = String(node.id);
-    label.style.setProperty('--nc', rig.accentCss);
+    label.style.setProperty('--nc', NODE_BRAND[node.t].accent);
     label.innerHTML = `<span class="nl-icon">${renderNodeSvg(node.t)}</span><span class="nl-body"><span class="nl-name"></span><span class="nl-sub"></span></span><span class="nl-dot"></span><i class="nl-bar"></i>`;
     this.labelsEl.appendChild(label);
     const labelName = label.querySelector<HTMLSpanElement>('.nl-name')!;
@@ -2131,6 +2175,7 @@ export class ObservatoryScene {
   }
 
   dispose(): void {
+    this.disposeLogos();
     this.renderer.dispose();
     this.labelsEl.remove();
     this.renderer.domElement.remove();

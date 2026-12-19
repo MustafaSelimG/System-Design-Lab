@@ -10,7 +10,7 @@ import {
 import { LY, ST, TY } from './constants.ts';
 import { flowHealthTone } from './flow-check.ts';
 import { KNOWLEDGE_GUIDE } from './knowledge.ts';
-import { renderNodeSvg } from './logos.ts';
+import { exampleBrand, NODE_BRAND, renderLogoImg, renderNodeSvg } from './logos.ts';
 import { SCENARIO_POOL } from './scenarios.ts';
 import { clamp, type Game } from './sim.ts';
 import { describeNodeStatus } from './status.ts';
@@ -805,9 +805,10 @@ export class GameUI {
             .filter(Boolean)
             .join(' ');
           const cap = def.cap ? `${def.cap >= 1000 ? `${Math.round(def.cap / 1000)}k` : def.cap}/s` : 'edge';
+          const brand = NODE_BRAND[k];
           return `
-            <button data-t="${k}" class="${cls}" type="button" aria-disabled="${locked || overBudget}" title="${def.n} · Cost ${def.cost} · ${cap}">
-              <span class="pal-ico" style="--c:${def.c}">${renderNodeSvg(k)}</span>
+            <button data-t="${k}" class="${cls}" type="button" aria-disabled="${locked || overBudget}" title="${def.n} · ${brand.label} — Cost ${def.cost} · ${cap}">
+              <span class="pal-ico" style="--c:${brand.accent}">${renderNodeSvg(k)}</span>
               <span class="pal-meta">
                 <strong>${def.n}${locked ? ' 🔒' : ''}</strong>
                 <small class="mono-num">Cost ${def.cost} · ${cap}</small>
@@ -906,9 +907,10 @@ export class GameUI {
     this.solutionStepsEl.innerHTML = bp.steps
       .map((step, idx) => {
         const applied = stepStates[idx];
+        const brand = NODE_BRAND[step.nodeType];
         return `
           <div class="sol-step ${applied ? 'applied' : ''}">
-            <div class="sol-step-ico">${renderNodeSvg(step.nodeType)}</div>
+            <div class="sol-step-ico" style="--c:${brand.accent}">${renderNodeSvg(step.nodeType)}</div>
             <div class="sol-step-info">
               <strong>${step.label}</strong>
               <small>${step.reason}</small>
@@ -1049,6 +1051,16 @@ export class GameUI {
 
     const good = def.goodWhen?.length ? `<small><b>Use when:</b> ${def.goodWhen.join(' ')}</small>` : '';
     const bad = def.badWhen?.length ? `<small><b>Costs:</b> ${def.badWhen.join(' ')}</small>` : '';
+    const brand = NODE_BRAND[selected.t];
+    const exampleChips = def.examples
+      .map(example => {
+        const eb = exampleBrand(example);
+        const ico = eb
+          ? `<span class="ex-ico" style="--c:${eb.accent}">${renderLogoImg(eb.file)}</span>`
+          : '';
+        return `<span class="ex-chip${eb ? '' : ' text-only'}">${ico}<span>${example}</span></span>`;
+      })
+      .join('');
 
     this.inspEl.innerHTML = `
       <div class="insp-top-bar">
@@ -1056,10 +1068,10 @@ export class GameUI {
         <span class="status-pill ${status.tone}">${status.label} · ${status.measure}</span>
       </div>
       <div class="insp-hero">
-        <span class="insp-ico-box" style="--c:${def.c}">${renderNodeSvg(selected.t)}</span>
+        <span class="insp-ico-box" style="--c:${brand.accent}">${renderNodeSvg(selected.t)}</span>
         <div>
           <h3>${def.n}</h3>
-          <small class="mono-num">Cost ${this.game.costOf(selected).toLocaleString('en-US')} · Cap ${capText}</small>
+          <small class="mono-num">${brand.label} · Cost ${this.game.costOf(selected).toLocaleString('en-US')} · Cap ${capText}</small>
         </div>
       </div>
       <div class="insp-diag">
@@ -1077,7 +1089,10 @@ export class GameUI {
         <small>${def.what}</small>
         <small>${def.why}</small>
         <small><b>Analogy:</b> ${def.analogy}</small>
-        <small><b>Examples:</b> ${def.examples.join(', ')}</small>
+        <div class="insp-examples">
+          <b>Examples</b>
+          <div class="ex-chips">${exampleChips}</div>
+        </div>
         ${good}
         ${bad}
       </div>
