@@ -957,7 +957,10 @@ export class GameUI {
       tone === 'ok'
         ? 'Flow OK'
         : tone === 'error'
-          ? `${issues.filter(i => i.level === 'error').length} Error`
+          ? (() => {
+              const count = issues.filter(i => i.level === 'error').length;
+              return count === 1 ? '1 Flow Issue' : `${count} Flow Issues`;
+            })()
           : `${issues.length} Check`;
     this.flowPanelTitleEl.textContent =
       issues.length === 0 ? 'Architecture Flow · Healthy' : `Flow Check (${issues.length})`;

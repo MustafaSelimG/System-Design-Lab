@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { applyFullCaseSolution } from '../src/case-solutions.ts';
+import { findSnapTarget } from '../src/connection.ts';
 import { ST } from '../src/constants.ts';
 import { SCENARIO_POOL } from '../src/scenarios.ts';
 import { Game } from '../src/sim.ts';
 
 describe('Direction-agnostic wiring (smartConnect)', () => {
+  it('snaps to Users (client) as well as any downstream component', () => {
+    const game = new Game();
+    const client = game.N[0];
+    const api = game.mk('api', 270);
+
+    const snap = findSnapTarget(game.N, game.E, api, client.x, client.y);
+    expect(snap?.node).toBe(client);
+  });
+
   it('automatically orients reverse-dragged connections into valid flow', () => {
     const game = new Game();
     const client = game.N[0];

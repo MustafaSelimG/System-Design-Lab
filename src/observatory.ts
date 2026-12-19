@@ -376,7 +376,7 @@ export class ObservatoryScene {
       fog: false,
     });
 
-    this.coneGeo = new THREE.ConeGeometry(0.105, 0.3, 5);
+    this.coneGeo = new THREE.ConeGeometry(0.145, 0.38, 8);
 
     this.buildEnvironment();
     this.buildLayers();
@@ -1059,7 +1059,7 @@ export class ObservatoryScene {
     const px = clientX - rect.left;
     const py = clientY - rect.top;
     let best: { node: SimNode; side: 'in' | 'out' } | null = null;
-    let bestD = this.isMobile ? 30 : 20;
+    let bestD = this.isMobile ? 36 : 26;
     for (const node of game.N) {
       const vis = this.nodeMap.get(node);
       for (const side of ['in', 'out'] as const) {
@@ -1214,7 +1214,7 @@ export class ObservatoryScene {
     group.add(hit);
     this.pickBodies.push(hit);
 
-    const portGeo = new THREE.SphereGeometry(0.054, 16, 12);
+    const portGeo = new THREE.SphereGeometry(0.068, 16, 12);
     const makePort = (side: 'in' | 'out') => {
       const mat = new THREE.MeshBasicMaterial({
         color: side === 'out' ? 0x9fe2ff : 0xe2ecff,
@@ -1654,8 +1654,8 @@ export class ObservatoryScene {
       if (vis.geoKey !== geoKey) {
         vis.geoKey = geoKey;
         vis.curve = this.makeEdgeCurve(edge.a, edge.b, zLift);
-        const coreGeo = new THREE.TubeGeometry(vis.curve, 56, 0.029, 6, false);
-        const haloGeo = new THREE.TubeGeometry(vis.curve, 40, 0.068, 6, false);
+        const coreGeo = new THREE.TubeGeometry(vis.curve, 56, 0.036, 8, false);
+        const haloGeo = new THREE.TubeGeometry(vis.curve, 40, 0.088, 8, false);
         vis.core.geometry.dispose();
         vis.halo.geometry.dispose();
         vis.core.geometry = coreGeo;
@@ -1672,7 +1672,7 @@ export class ObservatoryScene {
           ? 0xa8dcff
           : edgeActive
             ? TONE_HEX[tone]
-            : 0x8ea4d2;
+            : 0x9bb3e6;
 
       const mat = vis.core.material as THREE.ShaderMaterial;
       mat.uniforms.uColor.value.setHex(colorHex);
@@ -1680,28 +1680,28 @@ export class ObservatoryScene {
       mat.uniforms.uSpeed.value = edgeActive
         ? clamp(10 - Math.log10(Math.max(10, edge.f)) * 1.7, 3, 9)
         : 3.2;
-      mat.uniforms.uOpacity.value = isSelected ? 1 : edgeActive ? 0.98 : isHover ? 0.96 : 0.78;
+      mat.uniforms.uOpacity.value = isSelected ? 1 : edgeActive ? 1 : isHover ? 0.98 : 0.88;
 
       const haloMat = vis.halo.material as THREE.MeshBasicMaterial;
       haloMat.color.setHex(colorHex);
       haloMat.opacity = isSelected
-        ? 0.28
+        ? 0.32
         : edgeActive
-          ? 0.13 + 0.04 * Math.sin(now / 220 + idx)
+          ? 0.16 + 0.05 * Math.sin(now / 220 + idx)
           : isHover
-            ? 0.14
-            : 0.05;
+            ? 0.18
+            : 0.09;
 
       vis.arrowMat.color.setHex(colorHex);
-      vis.arrowMat.opacity = edgeActive || isSelected || isHover ? 1 : 0.82;
+      vis.arrowMat.opacity = edgeActive || isSelected || isHover ? 1 : 0.92;
 
       // Arrow cones along the curve (near the target, pointing downstream)
       const tA = 0.87;
-      const tB = 0.73;
+      const tB = 0.58;
       const pA = vis.curve.getPoint(tA);
       const pB = vis.curve.getPoint(tB);
-      this.orientCone(vis.arrowA, pA, vis.curve.getTangent(tA), isSelected ? 1.3 : edgeActive ? 1.16 : 0.98);
-      this.orientCone(vis.arrowB, pB, vis.curve.getTangent(tB), isSelected ? 0.94 : edgeActive ? 0.8 : 0.66);
+      this.orientCone(vis.arrowA, pA, vis.curve.getTangent(tA), isSelected ? 1.45 : edgeActive ? 1.32 : 1.15);
+      this.orientCone(vis.arrowB, pB, vis.curve.getTangent(tB), isSelected ? 1.12 : edgeActive ? 0.98 : 0.85);
 
       // Project polyline for picking & badge placement
       const pts: Array<{ x: number; y: number }> = [];

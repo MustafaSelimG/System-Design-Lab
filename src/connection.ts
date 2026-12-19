@@ -37,7 +37,6 @@ export function findSnapTarget(
 
   for (const candidate of nodes) {
     if (candidate === from) continue;
-    if (candidate.t === 'client') continue;
     if (edges.some(edge =>
       (edge.a === from && edge.b === candidate) ||
       (edge.a === candidate && edge.b === from)
