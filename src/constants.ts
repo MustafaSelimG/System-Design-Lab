@@ -1,12 +1,41 @@
 import type { HintStep, NodeTypeDef, NodeTypeId, Stage } from './types.ts';
 
 export const LX = [80, 240, 400, 560, 720, 880];
-export const LN = ['User', 'Edge', 'Gateway', 'Compute', 'Middleware', 'Data'];
+/**
+ * Layer names, left to right. Layer 5 is "Support": it holds four distinct roles that sit on the
+ * data path (cache, message broker, shard router, circuit breaker), not a single "cache layer".
+ */
+export const LN = ['User', 'Edge', 'Gateway', 'Compute', 'Support', 'Data'];
+
+/** One-line role summary per layer, shown on the blueprint sheet and the layer chip tooltip. */
+export const LN_DETAIL = [
+  'User & client apps',
+  'CDN & rate limiting',
+  'Load balancing',
+  'API service',
+  'Cache · message broker · shard router · circuit breaker',
+  'Primary database & read replicas',
+];
 
 /** which of the 6 layers each node type belongs to */
 export const LY: Record<NodeTypeId, number> = {
   client: 0, cdn: 1, rl: 1, lb: 2, api: 3, redis: 4, kafka: 4, ch: 4, cb: 4, db: 5, rep: 5,
 };
+
+/**
+ * Palette grouping, named by role so a cache is never lumped together with a message broker,
+ * a shard router, or a resilience pattern. Order follows the request flow.
+ */
+export const PALETTE_GROUPS: Array<{ title: string; types: Array<Exclude<NodeTypeId, 'client'>> }> = [
+  { title: 'Edge', types: ['cdn'] },
+  { title: 'Traffic Control', types: ['rl', 'lb'] },
+  { title: 'Compute', types: ['api'] },
+  { title: 'Cache', types: ['redis'] },
+  { title: 'Messaging', types: ['kafka'] },
+  { title: 'Sharding', types: ['ch'] },
+  { title: 'Resilience', types: ['cb'] },
+  { title: 'Data', types: ['db', 'rep'] },
+];
 
 /** stage index (0-based) at which each non-starting node type unlocks in the palette */
 export const UN: Record<Exclude<NodeTypeId, 'client'>, number> = {
@@ -18,11 +47,11 @@ export const TY: Record<NodeTypeId, NodeTypeDef> = {
     n: 'Users', e: '👥', c: '#6366f1', cost: 0,
     category: 'external',
     what: 'A user or client that generates requests.',
-    why: 'It is the traffic entry point and should not talk directly to the data or background layer.',
+    why: 'It is the traffic entry point and should not talk directly to a database, cache, or message broker.',
     analogy: 'A customer using the system.',
     examples: ['Web browser', 'Mobile app', 'API client'],
     goodWhen: ['Every design starts here: traffic must enter somewhere.'],
-    badWhen: ['A client that calls the data layer directly has no place to check identity or rules.'],
+    badWhen: ['A client that calls a database or cache directly has no place to check identity or rules.'],
   },
   cdn: {
     n: 'CDN', e: '🌍', c: '#7c3aed', cost: 250,
@@ -37,8 +66,8 @@ export const TY: Record<NodeTypeId, NodeTypeDef> = {
   },
   rl: {
     n: 'Rate Limiter', e: '🚦', c: '#be185d', cost: 150,
-    category: 'routing',
-    what: 'Caps requests that can be made during a time window.',
+    category: 'traffic',
+    what: 'Limits how many requests a client can send in a time window.',
     why: 'Filters bad clients, bots, and retry loops before they reach the API.',
     analogy: 'A bouncer letting a fixed number of people in per minute.',
     examples: ['NGINX rate limiting', 'Cloudflare Rate Limiting', 'Envoy'],
@@ -48,7 +77,7 @@ export const TY: Record<NodeTypeId, NodeTypeDef> = {
   },
   lb: {
     n: 'Load Balancer', e: '⚖️', c: '#0369a1', cost: 120, cap: 6e5,
-    category: 'routing',
+    category: 'traffic',
     what: 'Spreads requests across several identical servers.',
     why: 'Reduces load on one server and removes unhealthy servers from rotation.',
     analogy: 'A restaurant host seating guests at different tables.',
@@ -61,7 +90,7 @@ export const TY: Record<NodeTypeId, NodeTypeDef> = {
     n: 'API Service', e: '🧩', c: '#047857', cost: 100, cap: 3000, sc: 1,
     category: 'compute',
     what: 'An application layer that handles requests and routes data and background work.',
-    why: 'Keeps business rules in one place and separates the client from the data layer.',
+    why: 'Keeps business rules in one place and separates the client from the database and cache.',
     analogy: 'A restaurant server taking orders and routing them to the kitchen and storage.',
     examples: ['Node.js API', 'Go service', 'Spring Boot'],
     goodWhen: ['Every request needs identity, validation or business rules.', 'The client must not reach data directly.'],
@@ -73,8 +102,8 @@ export const TY: Record<NodeTypeId, NodeTypeDef> = {
   },
   redis: {
     n: 'Redis Cache', e: '⚡', c: '#b91c1c', cost: 150, cap: 5e4, sc: 1,
-    category: 'data',
-    what: 'Keeps frequently used data in fast memory.',
+    category: 'cache',
+    what: 'Caches frequently read data in memory so repeated reads skip the database.',
     why: 'Keeps repeated reads away from the database, with a stale-data trade-off.',
     analogy: 'Keeping frequently used files on your desk instead of in an archive.',
     examples: ['Redis', 'Memcached', 'Valkey'],
@@ -87,9 +116,9 @@ export const TY: Record<NodeTypeId, NodeTypeDef> = {
   },
   kafka: {
     n: 'Kafka', e: '📨', c: '#a16207', cost: 200, cap: 8000, sc: 1,
-    category: 'async',
-    what: 'Queues events and delivers them to background consumers.',
-    why: 'Buffers write spikes and moves long work away from the request path.',
+    category: 'messaging',
+    what: 'A distributed event log (message broker) that buffers events between producers and consumers.',
+    why: 'Buffers write spikes and lets consumers drain work at their own pace, off the request path.',
     analogy: 'A take-a-number system for queued work.',
     examples: ['Apache Kafka', 'RabbitMQ', 'Amazon SQS'],
     goodWhen: ['Work is slow and the response does not need it.', 'Traffic arrives in bursts that the data layer cannot absorb.'],
@@ -126,10 +155,10 @@ export const TY: Record<NodeTypeId, NodeTypeDef> = {
     fixes: [{ title: 'Add replicas', why: 'Increases read capacity.', action: 'replica' }],
   },
   ch: {
-    n: 'Consistent Hash', e: '🔁', c: '#0f766e', cost: 180,
-    category: 'routing',
-    what: 'Routes keys to shards in a balanced, stable way.',
-    why: 'Moves fewer keys when a shard is added and reduces hot-key impact.',
+    n: 'Shard Router', e: '🔁', c: '#0f766e', cost: 180,
+    category: 'sharding',
+    what: 'Routes each key to the right shard using consistent hashing.',
+    why: 'Spreads writes across shards and moves fewer keys when a shard is added.',
     analogy: 'A library catalogue routing books to different shelves.',
     examples: ['Vitess', 'MongoDB mongos', 'Citus'],
     goodWhen: ['Write load must spread over more than one primary.', 'Adding a shard must not remap every key.'],
@@ -138,9 +167,9 @@ export const TY: Record<NodeTypeId, NodeTypeDef> = {
   },
   cb: {
     n: 'Circuit Breaker', e: '🔌', c: '#b45309', cost: 120,
-    category: 'routing',
-    what: 'Temporarily stops sending requests to a failing dependency.',
-    why: 'Limits error propagation and cascading failure and can return a fast fallback.',
+    category: 'resilience',
+    what: 'A resilience guard in front of a dependency: after repeated failures it opens and stops sending requests, failing fast.',
+    why: 'Limits error propagation and cascading failure and can return a fast fallback while the dependency recovers.',
     analogy: 'A fuse that opens a circuit when it detects a fault.',
     examples: ['Resilience4j', 'Hystrix', 'Envoy'],
     goodWhen: ['One slow dependency can tie up every request.', 'A degraded answer is better than a timeout.'],

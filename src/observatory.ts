@@ -5,7 +5,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { LN, LX, LY, TY, UN } from './constants.ts';
+import { LN, LN_DETAIL, LX, LY, TY, UN } from './constants.ts';
 import { NODE_BRAND, drawLogoContained, getLogoImage, onLogosLoaded, renderNodeSvg } from './logos.ts';
 import { accentForType, buildNodeHardware, type NodeRig } from './node-models.ts';
 import { scalingTag } from './scaling.ts';
@@ -85,7 +85,7 @@ const TONE_CSS: Record<Tone, string> = {
   selected: '#7dd3fc',
 };
 const NODE_SHORT: Partial<Record<NodeTypeId, string>> = {
-  ch: 'Hash Router',
+  ch: 'Shard Router',
   cb: 'Circuit Breaker',
   lb: 'Load Balancer',
   rl: 'Rate Limiter',
@@ -780,6 +780,7 @@ export class ObservatoryScene {
       chip.className = 'layer-chip';
       chip.style.setProperty('--lc', LAYER_ACCENTS[i]);
       chip.innerHTML = `<span class="lc-idx">${String(i + 1).padStart(2, '0')}</span><span class="lc-name">${LAYER_NAMES[i]}</span><span class="lc-state"></span>`;
+      chip.title = `${LN[i]}: ${LN_DETAIL[i]}`;
       this.labelsEl.appendChild(chip);
       const chipState = chip.querySelector<HTMLSpanElement>('.lc-state')!;
 
@@ -867,6 +868,24 @@ export class ObservatoryScene {
     ctx.font = `700 18px ${FONT_MONO}`;
     ctx.fillStyle = open ? hexToRgba(accent, 0.88) : 'rgba(186, 200, 232, 0.72)';
     ctx.fillText(open ? 'LAYER · ONLINE' : 'LAYER · LOCKED', 24, 134);
+
+    // Role summary: names the distinct roles grouped into this column (so a cache is never confused with a broker)
+    ctx.font = `600 11.5px ${FONT_MONO}`;
+    ctx.fillStyle = open ? 'rgba(214, 226, 250, 0.82)' : 'rgba(150, 164, 196, 0.55)';
+    const detailMaxW = W - 48;
+    let detailLine = '';
+    let detailY = 168;
+    for (const part of (LN_DETAIL[index] ?? '').toUpperCase().split(' · ')) {
+      const next = detailLine ? `${detailLine} · ${part}` : part;
+      if (ctx.measureText(next).width > detailMaxW && detailLine) {
+        ctx.fillText(detailLine, 24, detailY);
+        detailY += 17;
+        detailLine = part;
+      } else {
+        detailLine = next;
+      }
+    }
+    if (detailLine) ctx.fillText(detailLine, 24, detailY);
 
     // Type list in this layer
     const types = (Object.keys(TY) as NodeTypeId[])

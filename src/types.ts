@@ -1,7 +1,16 @@
 export type NodeTypeId =
   | 'client' | 'cdn' | 'rl' | 'lb' | 'api' | 'redis' | 'kafka' | 'ch' | 'cb' | 'db' | 'rep';
 
-export type ComponentCategory = 'external' | 'edge' | 'routing' | 'compute' | 'data' | 'async';
+export type ComponentCategory =
+  | 'external'
+  | 'edge'
+  | 'traffic'
+  | 'compute'
+  | 'cache'
+  | 'messaging'
+  | 'sharding'
+  | 'resilience'
+  | 'data';
 
 export interface FixSuggestion {
   title: string;
@@ -106,7 +115,7 @@ export interface Stage {
   s?: number;
   /** traffic spike multiplier, active part of every 14s window (write-spike stage) */
   sp?: number;
-  /** hot-shard skew: a DB without a Consistent Hash router in front loses capacity by this factor */
+  /** hot-shard skew: a DB without a shard router (consistent hashing) in front loses capacity by this factor */
   skew?: number;
   /** circuit-breaker degradation: DB capacity multiplier during the bad part of every 14s window */
   deg?: number;

@@ -137,7 +137,7 @@ const CAMPAIGN_BLUEPRINTS: CaseBlueprint[] = [
   // Stage 5: Hot shard (30,000 RPS, skew 1.8, B=2400)
   {
     patternName: 'Consistent Hash Key Distribution',
-    summary: 'Place Consistent Hash in front of Postgres shards to eliminate hot-shard skew.',
+    summary: 'Place a Shard Router (consistent hashing) in front of Postgres shards to eliminate hot-shard skew.',
     steps: [
       s('api', 'Scale API Service (10 copies)', 'Handles 30,000 RPS across stateless compute instances.', 'api', {
         targetK: 10,
@@ -147,7 +147,7 @@ const CAMPAIGN_BLUEPRINTS: CaseBlueprint[] = [
         wireFrom: ['api'],
         wireTo: ['ch'],
       }),
-      s('ch', 'Add Consistent Hash Router', 'Spreads keys evenly across shards and prevents hot-shard collapse.', 'ch', {
+      s('ch', 'Add Shard Router', 'Spreads keys evenly across shards and prevents hot-shard collapse.', 'ch', {
         wireFrom: ['api', 'redis'],
         wireTo: ['db'],
       }),
@@ -560,7 +560,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
   },
   'ride-hailing': {
     patternName: 'Geo-Sharded Consistent Hashing',
-    summary: 'Use Consistent Hashing to prevent hot city cells from overloading one database shard.',
+    summary: 'Distribute geo-cell keys with consistent hashing so no single database shard is overloaded.',
     steps: [
       s('lb', 'Add Load Balancer', 'Distributes driver location updates and match queries.', 'lb', {
         wireFrom: ['client'],
@@ -574,7 +574,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['api'],
         wireTo: ['ch'],
       }),
-      s('ch', 'Add Consistent Hash Router', 'Balances geo-cell keys evenly across shards.', 'ch', {
+      s('ch', 'Add Shard Router', 'Balances geo-cell keys evenly across shards.', 'ch', {
         wireFrom: ['api', 'redis'],
         wireTo: ['db'],
       }),
@@ -727,7 +727,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
   },
   'kv-store': {
     patternName: 'Consistent Hash Ring + Circuit Breaker',
-    summary: 'Cache hot keys in Redis, distribute partitions with Consistent Hash, and guard with Circuit Breaker.',
+    summary: 'Cache hot keys in Redis, distribute partitions with a Shard Router (consistent hashing), and guard with a Circuit Breaker.',
     steps: [
       s('lb', 'Add Load Balancer', 'Routes 40,000 RPS lookup traffic evenly.', 'lb', {
         wireFrom: ['client'],
@@ -745,7 +745,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         wireFrom: ['api', 'redis'],
         wireTo: ['ch'],
       }),
-      s('ch', 'Add Consistent Hash Router', 'Places keys on a ring so resizing moves minimal keys.', 'ch', {
+      s('ch', 'Add Shard Router', 'Places keys on a ring so resizing moves minimal keys.', 'ch', {
         wireFrom: ['cb'],
         wireTo: ['db'],
       }),
@@ -868,7 +868,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
   },
   'stock-book': {
     patternName: 'Consistent Hash Order Book Partitioning',
-    summary: 'Partition hot ticker symbols via Consistent Hash so no single writer bottlenecks.',
+    summary: 'Partition hot ticker symbols with a Shard Router (consistent hashing) so no single writer bottlenecks.',
     steps: [
       s('lb', 'Add Load Balancer', 'Routes 10,000 RPS order flow across matching APIs.', 'lb', {
         wireFrom: ['client'],
@@ -878,7 +878,7 @@ const SCENARIO_BLUEPRINTS: Record<string, CaseBlueprint> = {
         targetK: 4,
         wireFrom: ['lb'],
       }),
-      s('ch', 'Add Consistent Hash Router', 'Spreads hot ticker symbols evenly across DB partitions.', 'ch', {
+      s('ch', 'Add Shard Router', 'Spreads hot ticker symbols evenly across DB partitions.', 'ch', {
         wireFrom: ['api'],
         wireTo: ['db'],
       }),

@@ -86,7 +86,7 @@ export function checkFlow(game: Game): FlowIssue[] {
       level: 'warning',
       title: 'No persistent data path reached',
       why: 'Requests do not reach a database or read replica.',
-      fix: 'Connect compute, caching, or async queues to a data store.',
+      fix: 'Connect the API to the database, directly or through a cache, shard router, or circuit breaker.',
     });
   }
 

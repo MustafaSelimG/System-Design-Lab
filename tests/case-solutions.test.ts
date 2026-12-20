@@ -44,8 +44,8 @@ describe('Direction-agnostic wiring (smartConnect)', () => {
     expect(res4?.edge.b).toBe(api);
   });
 
-  it('routes middleware and resilience chains cleanly in either drag direction without false errors', () => {
-    expect(LN).toEqual(['User', 'Edge', 'Gateway', 'Compute', 'Middleware', 'Data']);
+  it('routes support-layer chains cleanly in either drag direction without false errors', () => {
+    expect(LN).toEqual(['User', 'Edge', 'Gateway', 'Compute', 'Support', 'Data']);
 
     const game = new Game();
     game.setGodMode(true);

@@ -36,7 +36,7 @@ export const BADGES: BadgeDef[] = [
     id: 'cache-master',
     name: 'Cache & Queue Pro',
     icon: '⚡',
-    description: 'Solve Campaign Stage 2 (Caching) or Stage 5 (Kafka Queue).',
+    description: 'Solve Campaign Stage 2 (Read surge) or Stage 5 (Write spike).',
     tier: 'bronze',
   },
   {

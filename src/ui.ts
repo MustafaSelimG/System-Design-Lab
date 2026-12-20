@@ -14,7 +14,7 @@ import {
   getCaseBlueprint,
   isStepApplied,
 } from './case-solutions.ts';
-import { LY, ST, TY } from './constants.ts';
+import { LY, PALETTE_GROUPS, ST, TY } from './constants.ts';
 import { flowHealthTone } from './flow-check.ts';
 import { KNOWLEDGE_GUIDE, PILLAR_SCENARIOS } from './knowledge.ts';
 import { GLOSSARY, filterGlossary, highlightTerms, type GlossaryTerm } from './glossary.ts';
@@ -36,14 +36,6 @@ type CaseFilter = 'all' | 'campaign' | 'foundation' | 'template' | 'primer' | 'a
 
 const SOLVED_KEY = 'viber27.solvedCases.v1';
 const THEME_KEY = 'viber27.theme.v1';
-
-const PALETTE_GROUPS: Array<{ title: string; types: Array<Exclude<NodeTypeId, 'client'>> }> = [
-  { title: 'Edge & Guard', types: ['cdn', 'rl'] },
-  { title: 'Routing & Resilience', types: ['lb', 'ch', 'cb'] },
-  { title: 'Compute', types: ['api'] },
-  { title: 'Cache & Async', types: ['redis', 'kafka'] },
-  { title: 'Data', types: ['db', 'rep'] },
-];
 
 export interface UIActions {
   onScenarioChanged: () => void;

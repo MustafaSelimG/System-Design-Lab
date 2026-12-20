@@ -96,14 +96,15 @@ export const KNOWLEDGE_GUIDE: KnowledgeGuide = {
         summary: 'SQL databases scale reads via replicas and scale writes via functional federation or horizontal sharding.',
         bullets: [
           'Read replicas offload SELECT queries but add replication lag for read-your-own-writes.',
-          'Sharding partitions rows across primaries; use consistent hashing to prevent hot shards during rebalancing.',
+          'Sharding partitions rows across primaries; a shard router with consistent hashing keeps rebalancing from moving almost every key.',
           'NoSQL (KV, wide-column, document, graph) trades cross-table joins for massive partitioned IOPS.',
         ],
       },
       {
-        heading: 'Asynchronism & Back Pressure',
-        summary: 'Message and task queues decouple bursts from steady consumers.',
+        heading: 'Asynchronous Messaging & Back Pressure',
+        summary: 'Message brokers and task queues decouple bursts from steady consumers.',
         bullets: [
+          'A message broker (Kafka, RabbitMQ, SQS) buffers events between producers and consumers; it is not a cache and does not answer reads.',
           'Offload slow emails, transcoding, crawling, and analytics to queues + worker pools.',
           'Bound queue depth and apply back pressure (HTTP 503 + exponential backoff) if producers outpace consumers.',
         ],
@@ -208,7 +209,7 @@ export const PILLAR_SCENARIOS: Record<string, string[]> = {
   'CAP Theorem & Consistency': ['stay-up', 'ticket-booking'],
   'Caching Update Strategies': ['query-cache', 'db-melting'],
   'Scaling Storage: Replication, Federation & Sharding': ['stock-book', 'kv-store', 'reads-vs-writes'],
-  'Asynchronism & Back Pressure': ['slow-tasks', 'slow-work-backlog'],
+  'Asynchronous Messaging & Back Pressure': ['slow-tasks', 'slow-work-backlog'],
   'Rate Limiting': ['rate-limiter'],
   'Delivery Guarantees': ['payments'],
   'Consistent Hashing': ['kv-store', 'stock-book'],
