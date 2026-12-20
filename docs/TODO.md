@@ -151,8 +151,9 @@ Sonraki playground işleri:
 
 ## Görsel kalite ve dağıtım
 
+- [x] Firebase Hosting'e yayınla: https://system-design-lab.web.app (`firebase.json`, `.firebaserc`, `npm run deploy`; proje `system-design-lab-app`, site `system-design-lab`). README canlı adres ve güncel ekran görüntüsüyle yenilendi.
 - [ ] Gerçek cihazlarda mobil/WebGL performans ve görsel QA yap.
-- [ ] GitHub Pages dağıtım iş akışı ekle.
+- [ ] Alternatif olarak GitHub Pages dağıtım iş akışı ekle.
 - [ ] Performans profili ve bellek temizliği testleri ekle.
 
 ## Avatar durumu
