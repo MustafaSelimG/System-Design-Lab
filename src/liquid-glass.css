@@ -17,7 +17,7 @@
   --lg-radius-sm: 11px;
 }
 
-[data-theme='dark'] {
+:root {
   --lg-fill: rgba(16, 22, 38, 0.5);
   --lg-top: rgba(255, 255, 255, 0.085);
   --lg-bottom: rgba(255, 255, 255, 0.015);
@@ -27,9 +27,6 @@
   --lg-inset: rgba(255, 255, 255, 0.22);
   --lg-drop: rgba(2, 6, 16, 0.6);
   --lg-solid: #161d2e;
-  --lg-aurora-a: rgba(56, 189, 248, 0.2);
-  --lg-aurora-b: rgba(139, 92, 246, 0.2);
-  --lg-aurora-c: rgba(240, 128, 87, 0.14);
   --surface: rgba(20, 27, 44, 0.55);
   --surface-2: rgba(32, 41, 64, 0.62);
   --surface-muted: rgba(18, 24, 40, 0.45);
@@ -40,30 +37,7 @@
   --shadow-lg: 0 30px 60px -24px rgba(0, 0, 0, 0.75);
 }
 
-[data-theme='light'] {
-  --lg-fill: rgba(255, 255, 255, 0.74);
-  --lg-top: rgba(255, 255, 255, 0.7);
-  --lg-bottom: rgba(255, 255, 255, 0.3);
-  --lg-sheen: rgba(255, 255, 255, 0.9);
-  --lg-sheen-op: 0.55;
-  --lg-edge: rgba(255, 255, 255, 0.8);
-  --lg-inset: rgba(255, 255, 255, 0.95);
-  --lg-drop: rgba(60, 70, 110, 0.22);
-  --lg-solid: #fbfaf7;
-  --lg-aurora-a: rgba(56, 189, 248, 0.28);
-  --lg-aurora-b: rgba(167, 139, 250, 0.24);
-  --lg-aurora-c: rgba(240, 128, 87, 0.2);
-  --surface: rgba(255, 255, 255, 0.62);
-  --surface-2: rgba(255, 255, 255, 0.82);
-  --surface-muted: rgba(240, 240, 245, 0.6);
-  --border: rgba(60, 70, 110, 0.12);
-  --border-strong: rgba(60, 70, 110, 0.22);
-  --shadow-sm: 0 6px 16px -8px rgba(60, 70, 110, 0.2);
-  --shadow-md: 0 18px 40px -18px rgba(60, 70, 110, 0.28);
-  --shadow-lg: 0 30px 60px -24px rgba(60, 70, 110, 0.35);
-}
-
-/* The 3D stage is always a night scene, so its overlays stay dark glass in both themes. */
+/* The Observatory is a single dark, enclosed stage. */
 .canvas-stage {
   --lg-fill: rgba(9, 16, 35, 0.56);
   --lg-top: rgba(255, 255, 255, 0.08);
@@ -78,24 +52,7 @@
 
 body {
   isolation: isolate;
-  background:
-    radial-gradient(900px 600px at 12% -10%, var(--lg-aurora-a), transparent 60%),
-    radial-gradient(800px 560px at 100% 0%, var(--lg-aurora-b), transparent 60%),
-    var(--bg);
-}
-
-body::before {
-  content: '';
-  position: fixed;
-  inset: -25%;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(38% 34% at 22% 30%, var(--lg-aurora-a), transparent 70%),
-    radial-gradient(34% 30% at 78% 22%, var(--lg-aurora-b), transparent 70%),
-    radial-gradient(42% 38% at 62% 92%, var(--lg-aurora-c), transparent 70%);
-  animation: lg-drift 28s var(--lg-ease) infinite alternate;
-  will-change: transform;
+  background: var(--bg);
 }
 
 .studio-shell {
@@ -133,6 +90,10 @@ body::before {
 .lab-lib-row,
 .lab-gate,
 .lab-kpis > div {
+  /* Reset on every glass surface so an active ancestor cannot light up nested surfaces. */
+  --lg-hover: 0;
+  --mx: 50%;
+  --my: 0%;
   background:
     radial-gradient(220px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, calc(var(--lg-sheen-op, 0.14) * var(--lg-hover, 0))), transparent 70%),
     linear-gradient(160deg, var(--lg-top), var(--lg-bottom)),
@@ -294,18 +255,6 @@ button:active:not(:disabled) {
 
 /* ---- Motion -------------------------------------------------------------- */
 
-@keyframes lg-drift {
-  0% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(3%, -2%, 0) scale(1.04);
-  }
-  100% {
-    transform: translate3d(-2%, 3%, 0) scale(1.02);
-  }
-}
-
 @keyframes lg-rise {
   from {
     opacity: 0;
@@ -360,19 +309,11 @@ button:active:not(:disabled) {
   font-weight: 700;
 }
 
-[data-theme='light'] .pal-cost {
-  color: #92400e;
-}
-
 .budget-coin-sm {
   width: 12px;
   height: 12px;
   margin-right: 1px;
   font-size: 8.5px;
-}
-
-[data-theme='light'] img[data-logo='kafka'] {
-  filter: invert(0.84);
 }
 
 /* ---- Free Mode, Blueprint Gate & Profile Badges -------------------------- */
@@ -642,7 +583,6 @@ button:active:not(:disabled) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  body::before,
   .studio-bar,
   .dock-left,
   .dock-right,

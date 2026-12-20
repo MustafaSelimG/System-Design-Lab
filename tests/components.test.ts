@@ -9,9 +9,9 @@ import type { NodeTypeId } from '../src/types.ts';
 const TYPES = Object.keys(TY) as NodeTypeId[];
 const ROOT = join(import.meta.dirname, '..');
 
-function godGame(): Game {
+function sandboxGame(): Game {
   const g = new Game();
-  g.setGodMode(true);
+  g.loadFreeMode();
   return g;
 }
 
@@ -46,7 +46,7 @@ describe('component catalogue', () => {
   });
 
   it('only scalable types accept copies and large instances', () => {
-    const g = godGame();
+    const g = sandboxGame();
     for (const t of TYPES) {
       const n = g.tryMk(t, 270, 560);
       expect(n, t).not.toBeNull();
@@ -60,7 +60,7 @@ describe('component catalogue', () => {
   });
 
   it('keeps client and database capacity finite where a cap exists', () => {
-    const g = godGame();
+    const g = sandboxGame();
     const db = g.N.find(n => n.t === 'db');
     expect(db).toBeTruthy();
     if (db) expect(Number.isFinite(g.capOf(db))).toBe(true);
@@ -96,8 +96,8 @@ describe('component lock and budget rules', () => {
     expect(g.cst).toBe(g.S.B);
   });
 
-  it('god mode lifts lock and budget limits for inspection only', () => {
-    const g = godGame();
+  it('free mode lifts lock and budget limits for the sandbox', () => {
+    const g = sandboxGame();
     g.S = { ...g.S, B: 1 };
     expect(g.tryMk('cb', 270, 560)).not.toBeNull();
     expect(g.run).toBe(false);

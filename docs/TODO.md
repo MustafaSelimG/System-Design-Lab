@@ -1,4 +1,4 @@
-# Viber 27 · TODO
+# System Design Lab · TODO
 
 ## PC-first 3B oda ve TPS karakter (bu tur)
 
@@ -45,11 +45,16 @@ Masa/lamba/karakter sahneleri tamamen kaldırıldı. Yerine katmanlı cam sütun
 
 ## Bu turda tamamlandı
 
-- [x] Ürün adı her yerde **Viber 27**. "0 → 1M RPS 3D" başlığı kaldırıldı.
-- [x] GODMODE çökmesi giderildi. Aç/kapa artık can kaybetmez, "System crashed"
-      ekranını açık bırakmaz ve oyun durumunu bozmaz.
-- [x] GODMODE açıkken bütçe kapalı, başarı oranı zorla %0. Kapatınca normal
-      puanlama ve bütçe aynı tahtayla geri gelir.
+- [x] Ürün adı **System Design Lab**; kısa logo **SDL**. "0 → 1M RPS 3D" başlığı kaldırıldı.
+- [x] GODMODE kaldırıldı; sağ köşedeki Free Mode sandbox tüm bileşenleri,
+      sınırsız bütçeyi, seçilebilir hedef trafiği ve can kaybı olmadan serbest denemeyi kapsıyor.
+- [x] Açık tema tamamen kaldırıldı. Gözlemevi tek renkli kapalı sahne (#18202d);
+      taban platformu, ızgara, yıldızlar ve aurora kaldırıldı.
+- [x] Üst bar butonları aynı yükseklikte (34 px) ve tek satırda simetrik. 1200 px
+      altında ortalanmış satırlara sarıyor; 1920'den 320 px'e taşma yok.
+- [x] Sağ panelde pointer takip parlaması yalnızca en yakın cam yüzeyde kalıyor;
+      iç içe cam yüzeylerde `--lg-hover`, `--mx`, `--my` sıfırlanıyor.
+- [x] 346 test, tip kontrolü ve üretim derlemesi geçiyor.
 - [x] Bağlantı akışı hızlandırıldı: port hedefi 30 → 46 piksel, porttan
       sürükleme, karta 130 piksel yaklaşınca hedefe yapışma, zincir bağlantı,
       Esc ile iptal, C ile seçili düğümden bağlantı başlatma.

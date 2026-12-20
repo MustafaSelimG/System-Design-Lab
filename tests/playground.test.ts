@@ -71,46 +71,32 @@ describe('System Design Playground app criteria', () => {
     expect(issues.some(issue => issue.title.includes('One API'))).toBe(true);
   });
 
-  it('toggles god mode to show a failure without ending the run', () => {
+  it('keeps Free Mode as the unlimited sandbox without lives or auto-win', () => {
     let gameOverCalls = 0;
     const game = new Game({ onGameOver: () => gameOverCalls++ });
 
-    expect(game.toggleGodMode()).toBe(true);
-    expect(game.godMode).toBe(true);
+    game.loadFreeMode();
+    game.S = { ...game.S, B: 1 };
+    expect(game.freeMode).toBe(true);
     expect(game.lives).toBe(3);
-    expect(game.succ).toBe(0);
-    expect(gameOverCalls).toBe(0);
-
-    game.startTraffic();
-    for (let step = 0; step < 60; step++) game.tick(0.1);
-    expect(gameOverCalls).toBe(0);
-    expect(game.lives).toBe(3);
-    expect(game.succ).toBe(0);
+    expect(game.unlocked('cb')).toBe(true);
 
     const api = game.tryMk('api', 270);
     expect(api).not.toBeNull();
-    expect(game.trySetScale(api!, 100, 1)).toBe(true);
+    expect(game.trySetScale(api!, 2, 1)).toBe(true);
     expect(game.cst).toBeGreaterThan(game.S.B);
+    expect(game.startTraffic()).toBe(true);
 
-    expect(game.toggleGodMode()).toBe(false);
-    expect(game.godMode).toBe(false);
-    expect(game.lives).toBe(3);
+    for (let step = 0; step < 60; step++) game.tick(0.1);
     expect(gameOverCalls).toBe(0);
-    expect(game.N.some(node => node.t === 'api')).toBe(true);
-    expect(game.trySetScale(api!, 2, 1)).toBe(false);
+    expect(game.lives).toBe(3);
+    expect(game.won).toBe(false);
   });
 
-  it('can cancel god mode before the next simulation tick', () => {
-    let gameOverCalls = 0;
-    const game = new Game({ onGameOver: () => gameOverCalls++ });
-
-    expect(game.toggleGodMode()).toBe(true);
-    expect(game.toggleGodMode()).toBe(false);
-
-    expect(game.godMode).toBe(false);
-    expect(game.run).toBe(false);
-    expect(game.lives).toBe(3);
-    expect(game.succ).toBe(1);
-    expect(gameOverCalls).toBe(0);
+  it('removes the retired God Mode API', () => {
+    const game = new Game();
+    expect('godMode' in game).toBe(false);
+    expect('toggleGodMode' in game).toBe(false);
+    expect('setGodMode' in game).toBe(false);
   });
 });

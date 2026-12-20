@@ -1,23 +1,23 @@
-# Viber 27 · System Design Architecture Observatory
+# System Design Lab
 
-An interactive 3D system design game built with Vite, TypeScript, and Three.js. Layered glass architecture panels hold physical 3D hardware models, live traffic streaks, and telemetry nameplates. It teaches architecture trade-offs through a staged 0 to 1M RPS campaign and a 28-scenario pool.
+An interactive 3D system design game built with Vite, TypeScript, and Three.js. Layered glass architecture panels hold physical 3D hardware models, live traffic streaks, and telemetry nameplates. It teaches architecture trade-offs through a staged 0 to 1M RPS campaign and a 30-scenario pool.
 
 The default entry point is a PC-first 3D night studio: a designer sits at her desk in third person, and the live board is projected onto her monitor and played right there. The game itself is unchanged and still runs standalone.
 
 ## Features
 
-- 3D architecture observatory: six layered glass columns on a glowing grid floor, PBR room environment lighting, bloom, stars, and a dark mission-control stage (with a light chrome option and a straight-on Front view).
+- 3D architecture observatory: six layered glass columns in an enclosed solid-color dark room, PBR environment lighting, bloom, and a straight-on Front view.
 - PC-first night studio: a third-person camera behind a rigged character typing at an oak desk, with the live board perspective-mapped onto the monitor and fully playable inside the room. TPS, Wide, and screen-focus cameras orbit and zoom.
 - Physical 3D hardware models for every component: client capsule crew, CDN globe with orbit rings and POP satellites, rate-limiter funnel, load-balancer hub, API rack, Redis wafer stack, Kafka slab tray, consistent-hash ring, circuit-breaker coils, Postgres cylinder with replica, and read-replica sync bridge.
 - Live telemetry nameplates anchored to each model show capacity, utilization, throughput, and health state; nameplates tuck under models when the column is crowded.
-- Layered, direction-agnostic wiring: thick haloed cables with animated arrows, packets, and occupancy-aware throughput badges. Drag from either port to any target, click a cable or badge to reveal actions, and flip or delete connections.
+- Layered, direction-agnostic wiring: thick haloed cables with animated arrows, packets, and occupancy-aware throughput badges. Drag from either port to any target, click a cable or badge to reveal actions, and delete connections.
 - Case Solution Blueprints: every campaign stage and real-world scenario has a step-by-step blueprint that applies directly onto the live board (nodes, replicas, wiring, and scaling), with before/after pass-criteria checks.
 - Six architecture layers and eleven core components.
-- Eight-stage 0 to 1M RPS campaign plus 28 playable scenarios.
+- Eight-stage 0 to 1M RPS campaign plus 30 playable scenarios.
 - Progressive hints that name the constraint, the trade-off, and the direction, never the component that solves it.
 - Measurable pass criteria per level, shown in the task card.
 - Component knowledge: what it is, when to use it, what it costs, fix suggestions, connection advice, and flow health checks.
-- Top-right GODMODE control that disables the budget and forces 0% success for inspection. It never costs a life and toggles back safely.
+- Right-corner Free Mode sandbox: all eleven components unlocked, unlimited budget, selectable target throughput, and no life loss or auto-win.
 - Budget enforcement, traffic simulation, p95 latency, success ratio, and Kafka queue state.
 - Touch and mouse controls, Web Audio effects, pan/zoom/fit, and responsive HUD.
 - Fast cable drawing: drag a port, drop near a model to snap, or tap source then target. Links chain until Esc.
@@ -121,9 +121,9 @@ Game:
 - Drag from either port to draw a cable. Drop near a model to snap to it.
 - Select a node and tap another node to link them. Links chain until you press Esc.
 - Press C to start a link from the selected node, Delete to remove a node.
-- Click a cable or its throughput badge to select it, then flip or delete it from the cable pill (Delete also removes the selected wire).
+- Click a cable or its throughput badge to select it, then remove it from the cable pill (Delete also removes the selected wire).
 - Press Space to start/pause traffic, R to reset, F or 0 to fit the system, and Esc to cancel a draft or selection.
-- Scroll to zoom, drag empty space to pan, and use the 3D / Front toggle and theme button in the top bar.
+- Scroll to zoom, drag empty space to pan, and use the 3D / Front toggle in the top bar.
 
 ## Hint Rules
 

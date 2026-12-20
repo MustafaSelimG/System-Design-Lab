@@ -96,7 +96,7 @@ describe('palette groups keep cache, messaging, sharding, and resilience apart',
 describe('connection advice uses the right terms', () => {
   it('names the database or cache for direct client calls, and routes through the API', () => {
     const g = new Game();
-    g.setGodMode(true);
+    g.loadFreeMode();
     const client = g.N[0];
     const db = g.N[1];
     const redis = g.mk('redis', 270);
@@ -114,7 +114,7 @@ describe('connection advice uses the right terms', () => {
 
   it('does not let traffic-control components call the cache or broker directly', () => {
     const g = new Game();
-    g.setGodMode(true);
+    g.loadFreeMode();
     const lb = g.mk('lb', 270);
     const db = g.N[1];
     const redis = g.mk('redis', 270);
@@ -130,7 +130,7 @@ describe('connection advice uses the right terms', () => {
 
   it('flips data-store and broker calls back toward the API and calls them what they are', () => {
     const g = new Game();
-    g.setGodMode(true);
+    g.loadFreeMode();
     const api = g.mk('api', 270);
     const kafka = g.mk('kafka', 400);
     for (const [from, to] of [

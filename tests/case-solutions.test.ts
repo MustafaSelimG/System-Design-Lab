@@ -48,7 +48,7 @@ describe('Direction-agnostic wiring (smartConnect)', () => {
     expect(LN).toEqual(['User', 'Edge', 'Gateway', 'Compute', 'Support', 'Data']);
 
     const game = new Game();
-    game.setGodMode(true);
+    game.loadFreeMode();
     const client = game.N[0];
     const db = game.N[1];
     const lb = game.mk('lb', 270);

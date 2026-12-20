@@ -1,9 +1,14 @@
 ﻿<!DOCTYPE html>
-<html lang="en" data-theme="dark" data-mode="screen">
+<html lang="en" data-mode="screen">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Viber 27 · System Design Studio</title>
+    <title>System Design Lab</title>
+    <link rel="icon" href="./favicon.ico" sizes="any" />
+    <link rel="icon" type="image/svg+xml" href="./sdl-logo.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="./favicon-16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -18,16 +23,11 @@
       <!-- Top Studio Header -->
       <header class="studio-bar">
         <div class="bar-left">
-          <div class="brand">
+          <div class="brand" title="System Design Lab">
             <span class="brand-mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="3" y="4" width="6" height="6" rx="1.5" />
-                <rect x="15" y="4" width="6" height="6" rx="1.5" />
-                <rect x="9" y="14" width="6" height="6" rx="1.5" />
-                <path d="M9 7h6M6 10v2.5a2 2 0 0 0 2 2h1M18 10v2.5a2 2 0 0 1-2 2h-1" />
-              </svg>
+              <img src="./sdl-logo.svg" alt="" width="30" height="30" />
             </span>
-            <span class="brand-name">Viber 27</span>
+            <span class="brand-name">System Design Lab</span>
           </div>
 
           <div class="case-nav-group">
@@ -38,9 +38,6 @@
               <span class="case-picker-chev">▾</span>
             </button>
             <button id="nextCaseBtn" class="icon-btn" type="button" title="Next case">›</button>
-            <button id="freeModeBtn" class="btn-subtle" type="button" aria-pressed="false" title="Toggle Free Mode sandbox with all components unlocked">
-              ∞ Free Mode
-            </button>
           </div>
         </div>
 
@@ -50,9 +47,9 @@
               <span id="goIcon">▶</span>
               <span id="goLabel">Start Traffic</span>
             </button>
-            <button id="rst" class="btn-subtle" type="button" title="Reset board (R)">↺ Reset</button>
+            <button id="rst" class="btn-subtle" type="button" title="Reset board (R)"><span aria-hidden="true">↺</span><span>Reset</span></button>
             <button id="speedBtn" class="btn-subtle mono-num" type="button" title="Toggle simulation speed">1×</button>
-            <button id="tidyBtn" class="btn-subtle" type="button" title="Auto-arrange nodes cleanly">✦ Tidy</button>
+            <button id="tidyBtn" class="btn-subtle" type="button" title="Auto-arrange nodes cleanly"><span aria-hidden="true">✦</span><span>Tidy</span></button>
             <div class="seg-toggle" role="group" aria-label="Canvas projection mode">
               <button id="viewIsoBtn" type="button" class="on" title="3D depth observatory view">3D</button>
               <button id="viewFlatBtn" type="button" title="Straight-on front view">Front</button>
@@ -79,20 +76,11 @@
           <button id="profileBtn" class="btn-subtle" type="button" aria-expanded="false" aria-controls="profileModal" title="View earned badges and architect profile">
             🏅 <span id="profileBadgeCount" class="mono-num">0</span>
           </button>
-          <button id="themeBtn" class="icon-btn" type="button" title="Toggle Light / Dark theme" aria-label="Toggle Light or Dark theme">
-            ☀
-          </button>
           <button id="mu" class="icon-btn" type="button" title="Mute or unmute audio" aria-label="Toggle audio">
             🔊
           </button>
-          <button
-            id="godModeBtn"
-            class="god-mode"
-            type="button"
-            aria-pressed="false"
-            title="Disable budget limits and inspect failures safely"
-          >
-            GODMODE
+          <button id="freeModeBtn" class="btn-subtle" type="button" aria-pressed="false" title="Toggle Free Mode sandbox with all components unlocked">
+            <span aria-hidden="true">∞</span><span>Free Mode</span>
           </button>
         </div>
       </header>
@@ -156,21 +144,23 @@
             </div>
 
             <div class="sparkline-strip" id="sparkStrip">
-              <div class="spark-card">
+              <div class="spark-card" title="Successfully served requests per second, derived from the simulation's success rate and offered traffic.">
                 <div class="spark-head">
                   <span>Throughput</span>
                   <b id="sparkRpsVal" class="mono-num">0/s</b>
                 </div>
+                <small class="spark-note">successfully served · requests/sec</small>
                 <svg id="sparkRpsSvg" class="spark-svg" viewBox="0 0 120 26" preserveAspectRatio="none">
                   <path id="sparkRpsArea" class="spark-area rps" d="" />
                   <path id="sparkRpsLine" class="spark-line rps" d="" />
                 </svg>
               </div>
-              <div class="spark-card">
+              <div class="spark-card" title="Estimated 95th-percentile latency: 95% of successful requests complete within this time.">
                 <div class="spark-head">
                   <span>p95 Latency</span>
                   <b id="sparkLatVal" class="mono-num">—</b>
                 </div>
+                <small class="spark-note">95% of successful requests</small>
                 <svg id="sparkLatSvg" class="spark-svg" viewBox="0 0 120 26" preserveAspectRatio="none">
                   <path id="sparkLatArea" class="spark-area lat" d="" />
                   <path id="sparkLatLine" class="spark-line lat" d="" />

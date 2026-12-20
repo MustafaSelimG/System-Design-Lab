@@ -129,7 +129,7 @@ export async function bootstrapRoom(): Promise<void> {
   // the room before the frame commits can delay the game by several seconds.
   const frame = document.createElement('iframe');
   frame.className = 'room-frame';
-  frame.title = 'Viber 27 system design game';
+  frame.title = 'System Design Lab';
   frame.src = '?screen=1&embed=1';
   frame.setAttribute('allow', 'autoplay');
   const glare = quadEl.querySelector('.room-glare');

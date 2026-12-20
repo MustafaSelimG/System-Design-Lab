@@ -1,39 +1,4 @@
-:root,
-[data-theme='light'] {
-  --bg: #f6f4ee;
-  --surface: #ffffff;
-  --surface-2: #faf8f3;
-  --surface-muted: #efebe1;
-  --border: #e1dcd0;
-  --border-strong: #c8c1b1;
-  --fg: #18181b;
-  --fg-2: #3f3f46;
-  --mut: #71717a;
-  --grid-minor: rgba(110, 102, 88, 0.13);
-  --grid-major: rgba(110, 102, 88, 0.25);
-  --shadow-sm: 0 2px 8px -2px rgba(24, 24, 27, 0.06), 0 1px 2px rgba(24, 24, 27, 0.04);
-  --shadow-md: 0 12px 30px -10px rgba(24, 24, 27, 0.12), 0 2px 6px -1px rgba(24, 24, 27, 0.05);
-  --shadow-lg: 0 24px 48px -16px rgba(24, 24, 27, 0.2);
-  --slab-lip: #d9d3c5;
-  --accent: #d96b43;
-  --accent-fg: #ffffff;
-  --accent-soft: rgba(217, 107, 67, 0.12);
-  --link: #0284c7;
-  --link-soft: rgba(2, 132, 199, 0.12);
-  --ok: #059669;
-  --ok-soft: rgba(5, 150, 105, 0.12);
-  --warn: #d97706;
-  --warn-soft: rgba(217, 119, 6, 0.14);
-  --bad: #e11d48;
-  --bad-soft: rgba(225, 29, 72, 0.12);
-  --wire-idle: #94a3b8;
-  --sans: 'Plus Jakarta Sans', 'Space Grotesk', system-ui, -apple-system, sans-serif;
-  --disp: 'Space Grotesk', 'Plus Jakarta Sans', system-ui, sans-serif;
-  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  color-scheme: light;
-}
-
-[data-theme='dark'] {
+:root {
   --bg: #0e1118;
   --surface: #161b26;
   --surface-2: #1c2230;
@@ -61,6 +26,9 @@
   --bad: #fb7185;
   --bad-soft: rgba(251, 113, 133, 0.18);
   --wire-idle: #64748b;
+  --sans: 'Plus Jakarta Sans', 'Space Grotesk', system-ui, -apple-system, sans-serif;
+  --disp: 'Space Grotesk', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   color-scheme: dark;
 }
 
@@ -96,6 +64,8 @@ button {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
+  min-height: 34px;
+  line-height: 1.2;
   cursor: pointer;
   transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s, border-color 0.16s, box-shadow 0.18s;
 }
@@ -123,6 +93,7 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  min-height: 36px;
   padding: 7px 14px;
   border-radius: 999px;
   border: 1px solid transparent;
@@ -151,6 +122,7 @@ button:disabled {
   align-items: center;
   justify-content: center;
   gap: 6px;
+  min-height: 36px;
   padding: 8px 13px;
   border-radius: 10px;
   border: 1px solid transparent;
@@ -170,6 +142,7 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  min-height: 34px;
   padding: 6px 11px;
   font-size: 12px;
   font-weight: 600;
@@ -186,13 +159,15 @@ button:disabled {
 }
 
 .btn-xs {
+  min-height: 28px;
   padding: 4px 9px;
   font-size: 11.5px;
 }
 
 .icon-btn {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
   display: inline-grid;
   place-items: center;
   padding: 0;
@@ -205,6 +180,7 @@ button:disabled {
 
 .studio-shell {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 56px 1fr;
   height: 100dvh;
   width: 100vw;
@@ -215,8 +191,8 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 0 14px;
+  gap: 10px;
+  padding: 0 12px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
   z-index: 10;
@@ -227,50 +203,90 @@ button:disabled {
 .bar-right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  min-width: 0;
 }
 
 .brand {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 8px;
-  padding-right: 6px;
+  padding-right: 4px;
 }
 
 .brand-mark {
   width: 30px;
   height: 30px;
-  display: grid;
-  place-items: center;
+  flex: none;
+  display: block;
   border-radius: 9px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  border: 1px solid rgba(217, 107, 67, 0.28);
+  overflow: hidden;
+}
+
+.brand-mark img {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 .brand-name {
   font: 700 15px/1 var(--disp);
   letter-spacing: -0.02em;
+  white-space: nowrap;
 }
 
 .case-nav-group {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
+  min-width: 0;
+}
+
+.studio-bar .icon-btn,
+.studio-bar .seg-toggle {
+  flex: none;
+}
+
+/* Top bar controls share one height, padding rhythm, and label alignment. */
+.studio-bar .btn-primary,
+.studio-bar .btn-subtle,
+.studio-bar .flow-pill,
+.studio-bar .case-picker-btn {
+  height: 34px;
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.studio-bar .btn-primary {
+  padding: 0 12px;
+  min-width: 116px;
+  border-radius: 999px;
+}
+
+.studio-bar .btn-subtle {
+  min-width: 60px;
+}
+
+.studio-bar .flow-pill {
+  border-radius: 999px;
 }
 
 .case-picker-btn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 5px 11px;
-  border-radius: 10px;
+  min-width: 0;
+  max-width: 280px;
   background: var(--surface-2);
   border: 1px solid var(--border);
-  max-width: 280px;
 }
 
 .case-picker-badge {
+  flex: none;
   font: 700 10.5px/1 var(--mono);
   padding: 3px 7px;
   border-radius: 999px;
@@ -280,6 +296,7 @@ button:disabled {
 }
 
 .case-picker-title {
+  min-width: 0;
   font: 600 12.5px/1.2 var(--sans);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -287,6 +304,7 @@ button:disabled {
 }
 
 .case-picker-chev {
+  flex: none;
   color: var(--mut);
   font-size: 11px;
 }
@@ -295,14 +313,16 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 3px;
-  border-radius: 999px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
 }
 
 .seg-toggle {
   display: inline-flex;
+  align-items: center;
+  height: 34px;
   background: var(--surface-muted);
   border-radius: 999px;
   padding: 2px;
@@ -312,7 +332,9 @@ button:disabled {
 .seg-toggle button {
   border: 0;
   background: transparent;
-  padding: 4px 10px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 10px;
   border-radius: 999px;
   font-size: 11.5px;
   font-weight: 600;
@@ -329,7 +351,6 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 6px 11px;
   border-radius: 999px;
   font: 600 12px/1 var(--sans);
 }
@@ -359,22 +380,6 @@ button:disabled {
 
 .flow-dot.error {
   background: var(--bad);
-}
-
-.god-mode {
-  padding: 6px 10px;
-  font: 700 11px/1 var(--mono);
-  letter-spacing: 0.08em;
-  border-radius: 9px;
-  color: var(--bad);
-  background: var(--bad-soft);
-  border-color: rgba(225, 29, 72, 0.35);
-}
-
-.god-mode.on {
-  background: var(--bad);
-  color: #ffffff;
-  border-color: var(--bad);
 }
 
 /* ---- Main 3-Column Workspace -------------------------------------------- */
@@ -1036,6 +1041,8 @@ button:disabled {
   position: absolute;
   width: 12px;
   height: 12px;
+  min-height: 0;
+  line-height: 1;
   padding: 0;
   border-radius: 50%;
   background: var(--surface);
@@ -1259,6 +1266,15 @@ button:disabled {
   color: var(--fg);
 }
 
+.spark-note {
+  display: block;
+  margin-top: -1px;
+  color: var(--mut);
+  font-size: 9px;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
 .spark-svg {
   width: 100%;
   height: 24px;
@@ -1304,6 +1320,7 @@ button:disabled {
 .zoom-pill button {
   border: 0;
   background: transparent;
+  min-height: 30px;
   padding: 5px 9px;
   border-radius: 999px;
   font-size: 12px;
@@ -1341,6 +1358,7 @@ button:disabled {
 }
 
 .cable-pill button {
+  min-height: 28px;
   padding: 4px 9px;
   border-radius: 999px;
   font-size: 11px;
@@ -1375,6 +1393,7 @@ button:disabled {
 .panel-tabs button {
   border: 0;
   background: transparent;
+  min-height: 34px;
   padding: 7px 10px;
   border-radius: 8px;
   font: 600 12.5px/1 var(--sans);
@@ -1607,6 +1626,7 @@ button:disabled {
 }
 
 .sol-step-btn {
+  min-height: 28px;
   padding: 5px 9px;
   border-radius: 8px;
   font-size: 11px;
@@ -1854,6 +1874,7 @@ button:disabled {
 
 .btn-connect {
   flex: 1;
+  min-height: 34px;
   padding: 7px 10px;
   font-weight: 600;
   font-size: 12px;
@@ -1863,6 +1884,7 @@ button:disabled {
 }
 
 .btn-danger {
+  min-height: 34px;
   padding: 7px 12px;
   font-weight: 600;
   font-size: 12px;
@@ -1873,6 +1895,7 @@ button:disabled {
 
 .fix-btn {
   width: 100%;
+  min-height: 36px;
   padding: 8px 11px;
   font-weight: 700;
   font-size: 12px;
@@ -1895,6 +1918,7 @@ button:disabled {
 }
 
 .quick-links button {
+  min-height: 28px;
   padding: 4px 8px;
   font-size: 11.5px;
   font-weight: 600;
@@ -2073,6 +2097,7 @@ button:disabled {
 
 .flow-link {
   border: 0;
+  min-height: 0;
   padding: 0;
   background: transparent;
   font-weight: 700;
@@ -2154,6 +2179,7 @@ button:disabled {
 
 .case-filter-row button,
 .study-tabs button {
+  min-height: 34px;
   padding: 6px 12px;
   border-radius: 999px;
   font-size: 12px;
@@ -2392,6 +2418,79 @@ button:disabled {
 
 /* ---- Responsive Breakpoints ---------------------------------------------- */
 
+/* The full wordmark needs ~1414px with every top-bar control on one row. */
+@media (max-width: 1439px) {
+  .brand-name {
+    display: none;
+  }
+}
+
+/* Tighten the gaps just enough to keep 1280–1360px toolbars on one line. */
+@media (max-width: 1360px) {
+  .studio-bar {
+    gap: 8px;
+    padding: 0 10px;
+  }
+
+  .bar-left,
+  .bar-center,
+  .bar-right {
+    gap: 5px;
+  }
+}
+
+/* Compact desktop controls before the toolbar switches to centered rows. */
+@media (max-width: 1279px) {
+  .studio-bar {
+    gap: 8px;
+    padding: 0 10px;
+  }
+
+  .bar-left,
+  .bar-center,
+  .bar-right {
+    gap: 4px;
+  }
+
+  .studio-bar .btn-primary,
+  .studio-bar .btn-subtle,
+  .studio-bar .flow-pill,
+  .studio-bar .case-picker-btn {
+    padding: 0 8px;
+  }
+
+  .studio-bar .btn-primary {
+    min-width: 104px;
+  }
+
+  .studio-bar .btn-subtle {
+    min-width: 50px;
+  }
+}
+
+/* Below 1200px the toolbar switches to centered rows instead of dropping controls. */
+@media (max-width: 1199px) {
+  .studio-shell {
+    grid-template-rows: auto 1fr;
+  }
+
+  .studio-bar {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 56px;
+    padding: 8px 10px;
+    row-gap: 8px;
+    justify-content: center;
+  }
+
+  .bar-left,
+  .bar-center,
+  .bar-right {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}
+
 @media (max-width: 1120px) {
   .studio-workspace {
     grid-template-columns: 1fr 320px;
@@ -2440,13 +2539,25 @@ button:disabled {
 
 @media (max-width: 820px) {
   .studio-bar {
-    flex-wrap: wrap;
-    height: auto;
-    padding: 8px 10px;
+    gap: 8px;
+    padding: 8px;
   }
 
-  .studio-shell {
-    grid-template-rows: auto 1fr;
+  .bar-left,
+  .bar-center,
+  .bar-right {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .transport-group {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .case-picker-btn {
+    max-width: min(206px, calc(100vw - 124px));
   }
 
   .studio-workspace {
@@ -2476,7 +2587,7 @@ button:disabled {
 /* ---- 3D Observatory Stage Overrides ------------------------------------- */
 
 .canvas-stage {
-  --bg: #050914;
+  --bg: #18202d;
   --surface: rgba(9, 16, 35, 0.82);
   --surface-2: rgba(15, 25, 52, 0.9);
   --surface-muted: rgba(120, 150, 210, 0.16);
@@ -2496,24 +2607,15 @@ button:disabled {
   --bad-soft: rgba(251, 113, 133, 0.18);
   --warn-soft: rgba(251, 191, 36, 0.16);
   --shadow-sm: 0 6px 20px -8px rgba(0, 0, 0, 0.65);
-  background: #050914;
+  background: #18202d;
   isolation: isolate;
-}
-
-.canvas-stage::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 3;
-  box-shadow: inset 0 0 120px 20px rgba(2, 5, 14, 0.72);
 }
 
 .canvas-root.observatory {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: #050914;
+  background: #18202d;
   cursor: default;
   touch-action: none;
 }
@@ -2610,6 +2712,7 @@ button:disabled {
   transform: translate(-50%, -50%);
   display: inline-flex;
   align-items: center;
+  min-height: 0;
   gap: 4px;
   padding: 3px 8px 3px 6px;
   border-radius: 999px;
@@ -2723,7 +2826,7 @@ button:disabled {
   gap: 6px;
   text-align: center;
   padding: 24px;
-  background: #050914;
+  background: #18202d;
   color: #c7d5f2;
   font-size: 13px;
 }
@@ -2876,7 +2979,12 @@ button:disabled {
 }
 
 .canvas-stage .spark-card {
-  width: 150px;
+  width: 166px;
+  padding: 7px 10px 6px;
+}
+
+.canvas-stage .spark-svg {
+  height: 22px;
 }
 
 .wire-badge.hidden {
@@ -3102,7 +3210,7 @@ button:disabled {
    the canvas stays readable while it is projected onto the 3D screen. */
 
 html[data-embed='1'] body {
-  background: #05070d;
+  background: #18202d;
 }
 
 html[data-embed='1'] .studio-shell {
@@ -3136,8 +3244,9 @@ html[data-embed='1'] .case-picker-title {
 }
 
 html[data-embed='1'] .icon-btn {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
 }
 
 html[data-embed='1'] .btn-primary,
@@ -3191,10 +3300,6 @@ html[data-embed='1'] .panel-scroll {
   padding: 10px;
 }
 
-html[data-embed='1'] #themeBtn {
-  display: none;
-}
-
 html[data-embed='1'] .dock-right {
   border-left-color: rgba(125, 160, 230, 0.16);
 }
@@ -3209,6 +3314,7 @@ html[data-embed='1'] .dock-right {
 }
 
 .study-chip {
+  min-height: 28px;
   padding: 4px 9px;
   border-radius: 999px;
   font-size: 11.5px;
@@ -3418,10 +3524,4 @@ abbr.gloss {
 .case-card-meta .budget-chip {
   color: var(--gold-hi);
   font-weight: 700;
-}
-
-[data-theme='light'] .budget-chip,
-[data-theme='light'] .mix-budget,
-[data-theme='light'] .case-card-meta .budget-chip {
-  color: #92400e;
 }

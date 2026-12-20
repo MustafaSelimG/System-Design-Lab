@@ -1061,9 +1061,9 @@ export function evaluateCriteria(game: Game): CriterionStatus[] {
     let met = false;
 
     if (lower.includes('cost') || lower.includes('budget')) {
-      met = game.godMode || game.cst <= game.S.B;
+      met = game.cst <= game.S.B;
     } else if (lower.includes('97%') || lower.includes('survive')) {
-      met = active && !game.godMode && game.succ >= 0.97 && game.R >= game.S.r * 0.95;
+      met = active && game.succ >= 0.97 && game.R >= game.S.r * 0.95;
     } else if (lower.includes('backlog')) {
       const kafkaNodes = game.N.filter(n => n.t === 'kafka');
       met = active && kafkaNodes.length > 0 && kafkaNodes.every(k => k.q < 90000) && game.succ >= 0.97;
@@ -1081,7 +1081,7 @@ export function evaluateCriteria(game: Game): CriterionStatus[] {
       const apiUnits = game.N.filter(n => n.t === 'api').reduce((acc, n) => acc + n.k, 0);
       met = apiUnits > 1 && hasConnectedApi;
     } else {
-      met = active && !game.godMode && game.succ >= 0.97;
+      met = active && game.succ >= 0.97;
     }
 
     return { text, met };

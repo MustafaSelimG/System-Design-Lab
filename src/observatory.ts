@@ -233,36 +233,6 @@ const TUBE_FRAG = /* glsl */ `
   }
 `;
 
-const SKY_VERT = /* glsl */ `
-  varying vec3 vPos;
-  void main() {
-    vPos = position;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-`;
-
-const SKY_FRAG = /* glsl */ `
-  uniform float uTime;
-  varying vec3 vPos;
-  void main() {
-    vec3 d = normalize(vPos);
-    float h = d.y * 0.5 + 0.5;
-    vec3 bottom = vec3(0.006, 0.010, 0.030);
-    vec3 mid = vec3(0.011, 0.026, 0.074);
-    vec3 top = vec3(0.006, 0.012, 0.036);
-    vec3 col = mix(bottom, mid, smoothstep(0.12, 0.55, h));
-    col = mix(col, top, smoothstep(0.55, 1.0, h));
-    float w1 = sin(d.x * 3.1 + uTime * 0.05) * 0.5 + 0.5;
-    float w2 = sin(d.x * 5.3 - d.y * 2.2 - uTime * 0.075) * 0.5 + 0.5;
-    float band = exp(-pow((h - 0.58) * 5.4, 2.0));
-    col += vec3(0.022, 0.10, 0.19) * band * (0.32 + 0.48 * w1);
-    float band2 = exp(-pow((h - 0.46) * 7.4, 2.0));
-    col += vec3(0.12, 0.05, 0.20) * band2 * (0.22 + 0.34 * w2);
-    col += vec3(0.018, 0.048, 0.10) * exp(-pow((h - 0.42) * 9.0, 2.0));
-    gl_FragColor = vec4(col, 1.0);
-  }
-`;
-
 export class ObservatoryScene {
   readonly root: HTMLElement;
   readonly renderer: THREE.WebGLRenderer;
@@ -303,8 +273,6 @@ export class ObservatoryScene {
 
   private readonly glowTex: THREE.CanvasTexture;
   private readonly shadowTex: THREE.CanvasTexture;
-  private readonly skyMat: THREE.ShaderMaterial;
-  private readonly auroraSprites: Array<{ sprite: THREE.Sprite; baseY: number; phase: number }> = [];
   private readonly layers: LayerVisual[] = [];
   private readonly nodeMap = new Map<SimNode, NodeVisual>();
   private readonly edgeMap = new Map<SimEdge, EdgeVisual>();
@@ -330,8 +298,8 @@ export class ObservatoryScene {
     this.root.classList.add('observatory');
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x040814);
-    this.scene.fog = new THREE.FogExp2(0x040814, 0.012);
+    this.scene.background = new THREE.Color(0x18202d);
+    this.scene.fog = new THREE.FogExp2(0x18202d, 0.012);
 
     this.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 140);
     this.camera.position.set(0, 1.4, 18);
@@ -369,15 +337,6 @@ export class ObservatoryScene {
 
     this.glowTex = this.makeGlowTexture();
     this.shadowTex = this.makeShadowTexture();
-    this.skyMat = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 } },
-      vertexShader: SKY_VERT,
-      fragmentShader: SKY_FRAG,
-      side: THREE.BackSide,
-      depthWrite: false,
-      fog: false,
-    });
-
     this.coneGeo = new THREE.ConeGeometry(0.145, 0.38, 8);
 
     this.buildEnvironment();
@@ -539,10 +498,6 @@ export class ObservatoryScene {
   // ---- Environment ---------------------------------------------------------
 
   private buildEnvironment(): void {
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(60, 24, 16), this.skyMat);
-    sky.frustumCulled = false;
-    this.scene.add(sky);
-
     this.scene.add(new THREE.HemisphereLight(0x8ec5ff, 0x080d1e, 0.6));
     const key = new THREE.DirectionalLight(0xe6efff, 1.75);
     key.position.set(-4, 6, 8);
@@ -557,39 +512,33 @@ export class ObservatoryScene {
     under.position.set(1, -5, 5);
     this.scene.add(under);
 
-    // Bounded starfield & stage backdrop behind the 6-layer arena
-    const starCount = this.isMobile ? 90 : 160;
-    const starGeo = new THREE.BufferGeometry();
-    const pos = new Float32Array(starCount * 3);
-    for (let i = 0; i < starCount; i++) {
-      pos[i * 3] = (Math.random() - 0.5) * 16;
-      pos[i * 3 + 1] = (Math.random() - 0.5) * 8.5 + 0.2;
-      pos[i * 3 + 2] = -1.6 - Math.random() * 4.5;
-    }
-    starGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    this.scene.add(
-      new THREE.Points(
-        starGeo,
-        new THREE.PointsMaterial({
-          color: 0x9ecbff,
-          size: 0.055,
-          transparent: true,
-          opacity: 0.38,
-          depthWrite: false,
-          fog: false,
-          sizeAttenuation: true,
-        })
-      )
-    );
+    // Solid room surfaces replace the open-space skybox and starfield.
+    const roomColor = 0x18202d;
+    const roomMat = new THREE.MeshBasicMaterial({ color: roomColor, toneMapped: false });
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(30, 18), roomMat);
+    backWall.position.set(0, 0, -6.5);
+    this.scene.add(backWall);
+    const sideWallGeo = new THREE.PlaneGeometry(24, 18);
+    const leftWall = new THREE.Mesh(sideWallGeo, roomMat);
+    leftWall.rotation.y = Math.PI / 2;
+    leftWall.position.set(-15, 0, 0);
+    this.scene.add(leftWall);
+    const rightWall = new THREE.Mesh(sideWallGeo, roomMat);
+    rightWall.rotation.y = -Math.PI / 2;
+    rightWall.position.set(15, 0, 0);
+    this.scene.add(rightWall);
+    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(30, 24), roomMat);
+    ceiling.rotation.x = Math.PI / 2;
+    ceiling.position.set(0, 9, 0);
+    this.scene.add(ceiling);
 
     const stageW = 14.8;
     const stageH = 7.4;
     const backdrop = new THREE.Mesh(
       new THREE.PlaneGeometry(stageW, stageH),
       new THREE.MeshBasicMaterial({
-        color: 0x07122a,
-        transparent: true,
-        opacity: 0.55,
+        color: roomColor,
+        toneMapped: false,
         depthWrite: false,
       })
     );
@@ -603,61 +552,6 @@ export class ObservatoryScene {
     );
     backdropFrame.position.set(0, LAYER_Y, LAYER_Z - 0.54);
     this.scene.add(backdropFrame);
-
-    // Bounded aurora glow contained within the layer arena
-    const auroraDefs: Array<{ c: number; x: number; y: number; z: number; s: number; o: number }> = [
-      { c: 0x2f7fff, x: -4.2, y: 1.4, z: -2.2, s: 7.5, o: 0.055 },
-      { c: 0x19d3ff, x: 4.0, y: 0.8, z: -2.4, s: 7.8, o: 0.045 },
-      { c: 0x8b5cf6, x: 0.0, y: -0.6, z: -2.6, s: 8.5, o: 0.045 },
-    ];
-    for (const d of auroraDefs) {
-      const sp = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: this.glowTex,
-          color: d.c,
-          transparent: true,
-          opacity: d.o,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-          fog: false,
-        })
-      );
-      sp.position.set(d.x, d.y, d.z);
-      sp.scale.set(d.s, d.s * 0.65, 1);
-      sp.renderOrder = -8;
-      this.scene.add(sp);
-      this.auroraSprites.push({ sprite: sp, baseY: d.y, phase: Math.random() * 6.28 });
-    }
-
-    // Bounded stage deck & quiet obsidian outer floor
-    const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(80, 54),
-      new THREE.MeshStandardMaterial({ color: 0x03050c, roughness: 0.72, metalness: 0.25, envMapIntensity: 0.15 })
-    );
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.set(0, -3.45, -1);
-    this.scene.add(floor);
-
-    const deck = new THREE.Mesh(
-      new THREE.BoxGeometry(stageW, 0.12, 4.4),
-      new THREE.MeshStandardMaterial({ color: 0x071126, roughness: 0.45, metalness: 0.5, envMapIntensity: 0.4 })
-    );
-    deck.position.set(0, -3.4, 0.35);
-    this.scene.add(deck);
-
-    const deckFrame = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.BoxGeometry(stageW, 0.12, 4.4)),
-      new THREE.LineBasicMaterial({ color: 0x26457d, transparent: true, opacity: 0.55 })
-    );
-    deckFrame.position.copy(deck.position);
-    this.scene.add(deckFrame);
-
-    const grid = new THREE.GridHelper(14.6, 18, 0x1e3b76, 0x0d1f44);
-    grid.position.set(0, -3.33, 0.35);
-    grid.scale.set(1, 1, 4.2 / 14.6);
-    (grid.material as THREE.Material).transparent = true;
-    (grid.material as THREE.Material).opacity = 0.42;
-    this.scene.add(grid);
   }
 
   private buildLayers(): void {
@@ -2209,11 +2103,7 @@ export class ObservatoryScene {
     const rect = this.root.getBoundingClientRect();
     const active = game.run && game.RR >= 1;
 
-    this.skyMat.uniforms.uTime.value = now / 1000;
     this.edgeTime.value = now / 1000;
-    for (const a of this.auroraSprites) {
-      a.sprite.position.y = a.baseY + Math.sin(now / 4600 + a.phase) * 0.5;
-    }
 
     this.updateCamera(dt, now);
     this.syncLayers(now, dt, game, rect, active);

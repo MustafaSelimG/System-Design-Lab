@@ -26,8 +26,8 @@ const GLASS_SELECTOR = [
 
 /**
  * Tracks the pointer over glass surfaces and exposes pixel coordinates (--mx / --my)
- * plus hover state (--lg-hover) across all hovered glass ancestors so the specular
- * reflection stays crisp, proportional, and cleanly fades out on pointer leave.
+ * plus hover state (--lg-hover) on the nearest glass surface so the specular
+ * reflection stays crisp and proportional without stacking across nested surfaces.
  */
 export function mountLiquidGlass(): void {
   if (typeof window === 'undefined') return;
@@ -52,13 +52,8 @@ export function mountLiquidGlass(): void {
   const flush = (): void => {
     frame = 0;
     const nextEls = new Set<HTMLElement>();
-    let cur: Element | null = lastTarget;
-    while (cur) {
-      const glass = cur.closest<HTMLElement>(GLASS_SELECTOR);
-      if (!glass) break;
-      nextEls.add(glass);
-      cur = glass.parentElement;
-    }
+    const glass = lastTarget?.closest<HTMLElement>(GLASS_SELECTOR);
+    if (glass) nextEls.add(glass);
 
     clearInactive(nextEls);
 

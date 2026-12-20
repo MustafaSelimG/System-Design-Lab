@@ -35,8 +35,6 @@ function el<T extends Element>(id: string): T {
 type CaseFilter = 'all' | 'campaign' | 'foundation' | 'template' | 'primer' | 'atlas';
 
 const SOLVED_KEY = 'viber27.solvedCases.v1';
-const THEME_KEY = 'viber27.theme.v1';
-
 export interface UIActions {
   onScenarioChanged: () => void;
   onNodeAction: (node: SimNode, action: string) => void;
@@ -55,7 +53,6 @@ export class GameUI {
   private readonly cstEl = el<HTMLElement>('cst');
   private readonly bbEl = el<HTMLElement>('bb');
   private readonly hpEl = el<HTMLElement>('hp');
-  private readonly godModeBtnEl = el<HTMLButtonElement>('godModeBtn');
   private readonly ccEl = el<HTMLElement>('cc');
   private readonly ttEl = el<HTMLElement>('tt');
   private readonly ppEl = el<HTMLElement>('pp');
@@ -74,7 +71,6 @@ export class GameUI {
   private readonly tidyBtn = el<HTMLButtonElement>('tidyBtn');
   private readonly viewIsoBtn = el<HTMLButtonElement>('viewIsoBtn');
   private readonly viewFlatBtn = el<HTMLButtonElement>('viewFlatBtn');
-  private readonly themeBtn = el<HTMLButtonElement>('themeBtn');
   private readonly muBtn = el<HTMLButtonElement>('mu');
 
   private readonly palEl = el<HTMLElement>('pal');
@@ -177,7 +173,6 @@ export class GameUI {
     this.solvedCases = this.loadSolvedCases();
     this.profile = loadProfileState([...this.solvedCases]);
     this.solvedCases = new Set(this.profile.solvedCases);
-    this.initTheme();
     this.bindEvents();
     this.renderStudyGuide();
     this.syncProfileBadgeCount();
@@ -219,50 +214,10 @@ export class GameUI {
     this.profileBadgeCountEl.textContent = String(this.profile.badges.length);
   }
 
-  private initTheme(): void {
-    let theme: 'light' | 'dark' = 'dark';
-    try {
-      const saved = localStorage.getItem(THEME_KEY);
-      if (saved === 'dark' || saved === 'light') theme = saved;
-    } catch {
-      // Default to dark observatory theme
-    }
-    this.setTheme(theme);
-  }
-
-  private setTheme(theme: 'light' | 'dark'): void {
-    document.documentElement.dataset.theme = theme;
-    this.themeBtn.textContent = theme === 'light' ? '☾' : '☀';
-    this.themeBtn.title = theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme';
-    try {
-      localStorage.setItem(THEME_KEY, theme);
-    } catch {
-      // Ignore storage errors
-    }
-  }
-
   private bindEvents(): void {
-    this.themeBtn.addEventListener('click', () => {
-      const current = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
-      this.setTheme(current === 'light' ? 'dark' : 'light');
-    });
-
     this.muBtn.addEventListener('click', () => {
       audio.muted = !audio.muted;
       this.muBtn.textContent = audio.muted ? '🔇' : '🔊';
-    });
-
-    this.godModeBtnEl.addEventListener('click', () => {
-      const enabled = this.game.toggleGodMode();
-      this.endEl.classList.remove('on');
-      this.syncGodModeUi();
-      this.syncStage();
-      this.syncHud();
-      this.toast(
-        enabled
-          ? 'GODMODE on: budget limits disabled and success forced to 0% for inspection.'
-          : 'GODMODE off: normal budget and scoring restored.'
-      );
     });
 
     this.goBtn.addEventListener('click', () => this.toggleTraffic());
@@ -548,15 +503,13 @@ export class GameUI {
       return;
     }
 
-    if (!this.game.godMode) {
-      const hasClientEdge = this.game.E.some(
-        e => e.a.t === 'client' || e.b.t === 'client'
-      );
-      if (!hasClientEdge) {
-        this.openFlowPanel(true);
-        this.toast('⚠️ Connect <b>Users</b> to a service before starting traffic.');
-        return;
-      }
+    const hasClientEdge = this.game.E.some(
+      e => e.a.t === 'client' || e.b.t === 'client'
+    );
+    if (!hasClientEdge) {
+      this.openFlowPanel(true);
+      this.toast('⚠️ Connect <b>Users</b> to a service before starting traffic.');
+      return;
     }
 
     if (!this.game.startTraffic()) {
@@ -770,12 +723,6 @@ export class GameUI {
     }
 
     this.caseGridEl.innerHTML = cards.join('');
-  }
-
-  private syncGodModeUi(): void {
-    this.godModeBtnEl.classList.toggle('on', this.game.godMode);
-    this.godModeBtnEl.setAttribute('aria-pressed', String(this.game.godMode));
-    this.godModeBtnEl.textContent = this.game.godMode ? 'GODMODE ON' : 'GODMODE';
   }
 
   private openFlowPanel(open: boolean): void {
@@ -1087,7 +1034,7 @@ export class GameUI {
         ? stage.c.split('·')[0].trim()
         : `Stage ${this.game.stageIndex + 1}/${this.game.stageCount}`;
     this.caseTitleBtnEl.textContent = this.game.freeMode
-      ? 'Sandbox · All Components'
+      ? 'All Components'
       : this.game.scenarioId
         ? this.game.scenarioTitle
         : `${stage.c}`;
@@ -1098,7 +1045,6 @@ export class GameUI {
         ? `${stage.c} · ${openLayers}/6 layers`
         : `Level ${this.game.stageIndex + 1}/${this.game.stageCount} · ${openLayers}/6 layers`;
 
-    this.syncGodModeUi();
     this.ttEl.textContent = stage.t;
     this.ppEl.textContent = stage.p;
 
@@ -1444,11 +1390,7 @@ export class GameUI {
     const latMs = Math.round(this.game.lat * 1.8);
     this.latEl.textContent = active ? `${latMs} ms` : '—';
 
-    if (this.game.godMode) {
-      this.cstEl.textContent = 'UNLIMITED';
-      this.bbEl.style.width = '100%';
-      this.bbEl.style.background = 'var(--bad)';
-    } else if (this.game.freeMode) {
+    if (this.game.freeMode) {
       this.cstEl.textContent = `${this.game.cst.toLocaleString('en-US')} / ∞`;
       this.bbEl.style.width = '100%';
       this.bbEl.style.background = 'var(--gold)';
@@ -1487,15 +1429,20 @@ export class GameUI {
     // Update live sparklines every ~250ms while running
     if (this.game.run && nowMs - this.lastSparkMs >= 220) {
       this.lastSparkMs = nowMs;
-      this.rpsHistory.push(this.game.RR);
+      this.rpsHistory.push(this.game.throughputRps);
       this.latHistory.push(active ? latMs : 0);
       if (this.rpsHistory.length > 42) this.rpsHistory.shift();
       if (this.latHistory.length > 42) this.latHistory.shift();
 
-      this.sparkRpsValEl.textContent = `${Math.round(this.game.RR).toLocaleString('en-US')}/s`;
+      this.sparkRpsValEl.textContent = `${Math.round(this.game.throughputRps).toLocaleString('en-US')}/s`;
       this.sparkLatValEl.textContent = active ? `${latMs} ms` : '—';
       this.renderSparkline(this.rpsHistory, stage.r, this.sparkRpsLineEl, this.sparkRpsAreaEl);
-      this.renderSparkline(this.latHistory, 120, this.sparkLatLineEl, this.sparkLatAreaEl);
+      this.renderSparkline(
+        this.latHistory,
+        Math.max(120, ...this.latHistory) * 1.1,
+        this.sparkLatLineEl,
+        this.sparkLatAreaEl
+      );
     }
 
     this.syncCriteria(false);

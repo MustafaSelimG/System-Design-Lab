@@ -33,7 +33,7 @@ export interface GameCallbacks {
 const FREE_MODE_STAGE: Stage = {
   id: 'free-mode',
   t: 'Free Mode',
-  c: 'Sandbox · All Components',
+  c: 'All Components',
   r: 10000,
   B: 999999,
   l: 'All components unlocked',
@@ -74,7 +74,6 @@ export class Game {
   bad = 0;
   won = false;
   run = false;
-  godMode = false;
 
   succ = 1;
   lat = 0;
@@ -98,7 +97,7 @@ export class Game {
 
   get scenarioTitle(): string {
     if (this.freeMode) return 'Free Mode · Sandbox';
-    return this.scenarioId ? findScenario(this.scenarioId)?.title ?? 'Scenario' : 'Viber 27 · Campaign';
+    return this.scenarioId ? findScenario(this.scenarioId)?.title ?? 'Scenario' : 'System Design Lab · Campaign';
   }
 
   loadFreeMode(rps = 10000): void {
@@ -152,7 +151,7 @@ export class Game {
 
   /** Player-facing placement: the component must be unlocked and within budget. */
   tryMk(t: NodeTypeId, y: number, x?: number): SimNode | null {
-    if (!this.godMode && !this.unlocked(t)) return null;
+    if (!this.unlocked(t)) return null;
     return this.place(t, y, x);
   }
 
@@ -287,7 +286,7 @@ export class Game {
   }
 
   canAdd(t: NodeTypeId): boolean {
-    return this.godMode || this.freeMode || this.totalCost() + TY[t].cost <= this.S.B;
+    return this.freeMode || this.totalCost() + TY[t].cost <= this.S.B;
   }
 
   unlocked(t: NodeTypeId): boolean {
@@ -302,6 +301,12 @@ export class Game {
 
   connectionAdvice(a: SimNode, b: SimNode): ConnectionAdvice | undefined {
     return adviseConnection(a.t, b.t);
+  }
+
+  /** Successfully served requests per second (offered traffic × modeled success rate). */
+  get throughputRps(): number {
+    const admittedRps = Math.max(0, this.RR - this.blk);
+    return admittedRps * clamp(this.succ, 0, 1);
   }
 
   checkFlow(): FlowIssue[] {
@@ -325,7 +330,7 @@ export class Game {
 
     const targetType: NodeTypeId =
       action === 'cache' ? 'redis' : action === 'replica' ? 'rep' : 'ch';
-    if (!this.godMode && !this.unlocked(targetType)) return false;
+    if (!this.unlocked(targetType)) return false;
 
     const existing = this.N.find(candidate => candidate.t === targetType);
     const helper = existing ?? this.tryMk(targetType, clamp(node.y + (existing ? 0 : 95), 90, BOARD_H - 90));
@@ -354,7 +359,7 @@ export class Game {
     const nextK = Math.round(clamp(k, 1, 60));
     const nextCost = TY[n.t].cost * nextK * (big ? 3.5 : 1);
     const projectedCost = this.totalCost() - this.costOf(n) + nextCost;
-    return this.godMode || this.freeMode || projectedCost <= this.S.B;
+    return this.freeMode || projectedCost <= this.S.B;
   }
 
   trySetScale(n: SimNode, k: number, big: 0 | 1): boolean {
@@ -362,7 +367,7 @@ export class Game {
     const nextK = Math.round(clamp(k, 1, 60));
     const nextCost = TY[n.t].cost * nextK * (big ? 3.5 : 1);
     const projectedCost = this.totalCost() - this.costOf(n) + nextCost;
-    if (!this.godMode && !this.freeMode && projectedCost > this.S.B) return false;
+    if (!this.freeMode && projectedCost > this.S.B) return false;
 
     n.k = nextK;
     n.f = Math.min(n.f, nextK);
@@ -466,14 +471,12 @@ export class Game {
       peakUtil = Math.max(peakUtil, n.u);
     }
 
-    this.succ = this.godMode
-      ? 0
-      : Math.min(worstReliability, Math.min(1, this.acc / Math.max(1, this.RR - this.blk)));
+    this.succ = Math.min(worstReliability, Math.min(1, this.acc / Math.max(1, this.RR - this.blk)));
     this.lat = 18 + 4 * active + 70 * Math.min(peakUtil, 1) / (1 - Math.min(peakUtil, .96));
     this.cst = this.N.reduce((a, n) => a + this.costOf(n), 0);
 
-    // God mode and Free mode do not lose lives or auto-end the run.
-    if (!this.godMode && !this.freeMode && this.run && this.R >= this.S.r * .98) {
+    // Free mode does not lose lives or auto-end the run.
+    if (!this.freeMode && this.run && this.R >= this.S.r * .98) {
       const healthy = this.succ >= .97 && this.cst <= this.S.B;
       if (healthy) {
         if (this.validating) this.validation += dt;
@@ -495,7 +498,7 @@ export class Game {
         this.bad = Math.max(0, this.bad - dt);
       }
     }
-    if (!this.godMode && !this.freeMode && this.run && !this.won) {
+    if (!this.freeMode && this.run && !this.won) {
       if (!this.validating && this.sus >= (this.S.sec || 8)) {
         this.validating = true;
         this.validation = 0;
@@ -561,7 +564,7 @@ export class Game {
   }
 
   startTraffic(): boolean {
-    if (!this.godMode && this.totalCost() > this.S.B) return false;
+    if (!this.freeMode && this.totalCost() > this.S.B) return false;
     this.run = true;
     this.won = false;
     this.sus = 0;
@@ -579,28 +582,6 @@ export class Game {
     this.validating = false;
     this.validation = 0;
     this.bad = 0;
-  }
-
-  /**
-   * God mode disables budget enforcement and forces the success ratio to zero so a
-   * broken topology can be inspected. It is reversible at any time: lives, traffic
-   * state and the board stay untouched, and no game-over screen is raised.
-   */
-  toggleGodMode(): boolean {
-    return this.setGodMode(!this.godMode);
-  }
-
-  setGodMode(on: boolean): boolean {
-    if (on === this.godMode) return this.godMode;
-    this.godMode = on;
-    this.won = false;
-    this.sus = 0;
-    this.validating = false;
-    this.validation = 0;
-    this.bad = 0;
-    this.succ = on ? 0 : 1;
-    this.cst = this.totalCost();
-    return this.godMode;
   }
 
   private resetRuntime(): void {

@@ -9,7 +9,7 @@ try {
   mountLiquidGlass();
   bootstrapGame(false);
 } catch (err) {
-  console.error('Viber 27 boot failed', err);
+  console.error('System Design Lab boot failed', err);
   const canvasRoot = document.getElementById('canvasRoot');
   if (canvasRoot && !canvasRoot.childElementCount) {
     canvasRoot.innerHTML =
